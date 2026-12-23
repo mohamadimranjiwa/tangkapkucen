@@ -145,13 +145,13 @@ footer{background:var(--ink);padding:12px 0 32px;font-size:14px}
 .lost{text-align:center;padding:64px 0;color:var(--text2);max-width:420px;margin:0 auto}
 .lost img{width:150px;display:block;margin:0 auto 24px}
 .lost .btn{margin-top:20px}
-/* pointing with a mouse: orange everywhere (not on touch screens, where it would stay stuck after a tap) */
+/* pointing with a mouse: orange, except the calendar, where each date gets a stronger shade of its own colour (not on touch screens, where it would stay stuck after a tap) */
 @media(hover:hover){
-.btn:hover,.contact .btn.ghost:hover,.calhead button:not(:disabled):hover{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.btn:hover,.contact .btn.ghost:hover{background:var(--accent);border-color:var(--accent);color:var(--ink)}
 .btn.peach:hover,.lbbar .btn:not(.ghost):hover{background:#FFC399;border-color:#FFC399}
 .cat:hover .ph{transform:scale(1.04)}.cat:hover h3,.lbx:hover,.lbn:hover{background:var(--accent)}
 .cat:hover,.ev:hover,.g:hover{outline:5px solid var(--accent);outline-offset:-1px}
-.av:hover{background:var(--accent)}.back:hover{color:var(--focus)}
+.calhead button:not(:disabled):hover{background:#E9E7F0}.av:hover{background:var(--ok)}.back:hover{color:var(--focus)}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.cat .ph{transition:none}}
 @media(min-width:760px){

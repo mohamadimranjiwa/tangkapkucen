@@ -27,7 +27,9 @@ details>div{padding:0 14px 14px}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1.5px solid var(--line);font-weight:700;cursor:pointer}.sw:last-child{border:0;padding-bottom:0}
 .sw input{appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#8D8A9E;position:relative;cursor:pointer}.sw input::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.sw input:checked{background:var(--focus)}.sw input:checked::after{left:24px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.d{position:relative}.d.un{border:2px solid transparent}.d.past{opacity:.4}.d.sel{background:var(--accent);color:var(--ink);opacity:1;font-weight:800}
+.d{position:relative}.d.un{border:2px solid transparent}.d.past{opacity:.4}.d.sel{opacity:1;color:var(--ink);font-weight:800;outline:2px solid var(--c);outline-offset:2px}
+.d.av{--c:var(--ok)}.d.bk{--c:var(--red)}.d.un{--c:#A5A2B5}.d.sel{background:var(--c);border-color:var(--c)}
+@media(hover:hover){.d:hover{background:var(--c);color:var(--ink)}}
 .d.has::after{content:"";position:absolute;bottom:12%;width:6px;height:6px;border-radius:50%;background:var(--ink)}
 /* calendar and booking details: side by side on a computer, stacked on a phone */
 .calgrid{display:grid;gap:20px}.calgrid .calbox,.calgrid .bk-card{max-width:none;min-width:0}
