@@ -13,7 +13,8 @@ Menu names in Cloudflare change now and then, so look for the closest match. The
 4. Open `/admin` on your site's address and log in.
 
 ## Using the admin page
-- **Calendar:** tap weekend dates to cycle green, red (booked), gray (unavailable). Saves instantly.
+- **Calendar:** every day is open (green) until you change it, weekdays included. Tap a green date to open a popup, then add a booking or press Make unavailable (gray). Tap a gray date and press Make available to open it again. Clients can only ask for dates up to 2 months ahead.
+- **Booking details:** saving the popup turns the date red. Tap a red date to see its details beside the calendar (below it on a phone), with Edit and Cancel booking. Cancelling deletes the details and makes the date green again. Only you can see the details. One booking per date.
 - **Site photos:** set the hero photo and add photos to each category. Use the star to pick the cover. Until you add photos, visitors see placeholders.
 - **Homepage sections:** in Site photos, switch Portfolio, Recent events, How it works, Availability calendar or FAQ on or off. Switching off only hides a section.
 - **Photo sections:** in Site photos, add, rename, move or remove the cards under Portfolio. Old links keep working after a rename. Removing a section also deletes its photos.

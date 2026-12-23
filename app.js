@@ -14,9 +14,22 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const slug=()=>location.pathname.split("/").filter(Boolean).pop();
 function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=wa(t);$("#modal").classList.remove("hidden");$("#mgo").focus()}
 function closeM(){$("#modal").classList.add("hidden");if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+/* navigation tabs: bottom of the screen on phones, top of the page on computers */
+const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const NAV=[["hero","Home",ic('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>')],["portfolio","Portfolio",ic('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 17l5-5 4 4 3-3 6 5"/><circle cx="15.5" cy="9" r="1.5"/>')],["events","Events",ic('<path d="M6 21V4h12l-3 4 3 4H6"/>')],["book","Book",ic('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')],["contact","Contact",ic('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/>')]];
+const setNav=id=>$$(".nav a").forEach(a=>a.dataset.n===id?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"));
+/* sections switched off in the admin page */
+const hiddenSecs=()=>{const h=new Set(SITE.hidden||[]);if(!SITE.categories.length)h.add("portfolio");return h};
+/* homepage: light up the tab of the section on screen */
+function watchNav(){
+  const part={how:"book",faq:"book"},secs=[...$$("#hero,main section[id]")].filter(s=>!s.classList.contains("hidden"));
+  const f=()=>{const end=innerHeight+scrollY>=document.documentElement.scrollHeight-4,s=end?secs[secs.length-1]:secs.filter(x=>x.getBoundingClientRect().top<=innerHeight*.4).pop()||secs[0];setNav(part[s.id]||s.id)};
+  addEventListener("scroll",f,{passive:true});addEventListener("resize",f);f();
+}
 async function boot(){
   try{SITE=await J("/api/data/site.json")}catch(e){document.body.innerHTML='<p style="padding:40px">Could not load the site data. Open the site from a web host, or run dev-server.py.</p>';throw e}
-  document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${SITE.name}</a><a class="btn peach" href="/#contact" style="padding:9px 18px">Contact</a></div></header>`);
+  document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${SITE.name}</a><nav class="nav" aria-label="Main">${NAV.filter(n=>!hiddenSecs().has(n[0])).map(([id,t,i])=>`<a href="/#${id}" data-n="${id}">${i}<span>${t}</span></a>`).join("")}</nav></div></header>`);
+  document.body.classList.add("has-nav");setNav({portfolio:"portfolio",event:"events"}[location.pathname.split("/")[1]]);
   document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div></div>`);
   $("#mno").onclick=closeM;$("#mgo").onclick=()=>setTimeout(closeM,300);
   $("#modal").onclick=e=>{if(e.target===$("#modal"))closeM()};

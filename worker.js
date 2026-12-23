@@ -21,6 +21,8 @@ async function stored(env, req, key, fallback) {
   if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return J({ error: "not found" }, 404);
   return new Response(r.body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
+const BOOKING = ["title", "time", "hours", "venue", "price", "pictures", "client", "phone", "style", "notes"];
+const bookings = async env => { const o = await env.BUCKET.get("private/bookings.json"); return o ? await o.json() : {}; };
 const delImg = async (env, src) => {
   const m = /^\/img\/([a-z0-9]{8,32})\.jpg$/.exec(src || "");
   if (m) await env.BUCKET.delete([`img/${m[1]}.jpg`, `img/${m[1]}_t.jpg`]);
@@ -52,6 +54,22 @@ async function api(req, env, u, p) {
     const t = await req.text(); if (t.length > 3e5) return J({ error: "too large" }, 413);
     try { JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
     await env.BUCKET.put(`data/${x[1]}.json`, t, { httpMetadata: { contentType: "application/json" } });
+    return J({ ok: true });
+  }
+  /* booking details: private, only ever sent to the logged-in admin page. One booking per date. */
+  if (p === "/api/admin/bookings" && m === "GET") return J(await bookings(env));
+  if ((x = p.match(/^\/api\/admin\/booking\/(\d{4}-\d{2}-\d{2})$/)) && (m === "PUT" || m === "DELETE")) {
+    const day = x[1], all = await bookings(env);
+    if (m === "PUT") {
+      const t = await req.text(); if (t.length > 2e4) return J({ error: "Too much text" }, 413);
+      let b; try { b = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
+      if (!b || typeof b !== "object" || !String(b.title || "").trim()) return J({ error: "Enter a title" }, 400);
+      const from = u.searchParams.get("from");
+      if (all[day] && from !== day) return J({ error: "That date already has a booking" }, 409);
+      if (from) delete all[from];
+      all[day] = Object.fromEntries(BOOKING.map(k => [k, String(b[k] ?? "").trim().slice(0, 3000)]));
+    } else delete all[day];
+    await env.BUCKET.put("private/bookings.json", JSON.stringify(all), { httpMetadata: { contentType: "application/json" } });
     return J({ ok: true });
   }
   if (p === "/api/admin/upload" && m === "PUT") {

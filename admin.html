@@ -6,10 +6,11 @@
 <link rel="icon" href="/art/cat-head.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 <style>
-input[type=text],input[type=password],input[type=date]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:12px 14px;font:inherit}
+input[type=text],input[type=password],input[type=date],input[type=time],input[type=number],input[type=tel],textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:12px 14px;font:inherit}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
 .tabs button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap}
-.tabs button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.tabs button[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:700}
+@media(hover:hover){.tabs button:hover{border-color:var(--accent)}}
 .card.peek,.fld.peek{position:relative;margin-top:76px}.card .cat-peek,.fld .cat-peek{width:92px}.calbox{border:1.5px solid var(--line)}.panel{padding:24px 0 80px}.panel h2{font-size:30px;margin-bottom:6px}
 .card{background:var(--bg2);border-radius:var(--r);padding:16px;margin:12px 0}
 details{background:var(--bg2);border-radius:var(--r);margin:10px 0}
@@ -24,10 +25,23 @@ details>div{padding:0 14px 14px}
 .fld{display:grid;gap:8px;margin:8px 0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.tools input{flex:1 1 180px;width:auto!important}.tools .btn{padding:10px 16px}.tools .mv{width:46px;padding:10px 0}.tools .btn:disabled{opacity:.3;cursor:default}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1.5px solid var(--line);font-weight:700;cursor:pointer}.sw:last-child{border:0;padding-bottom:0}
-.sw input{appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#8D8A9E;position:relative;cursor:pointer}.sw input::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.sw input:checked{background:var(--ink)}.sw input:checked::after{left:24px}
+.sw input{appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#8D8A9E;position:relative;cursor:pointer}.sw input::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.sw input:checked{background:var(--focus)}.sw input:checked::after{left:24px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.d.wd{background:#F5F4F8;color:#8D8A9E;font-weight:500}
-.d.un{cursor:pointer}
+.d{position:relative}.d.un{border:2px solid transparent}.d.past{opacity:.4}.d.sel{background:var(--accent);color:var(--ink);opacity:1;font-weight:800}
+.d.has::after{content:"";position:absolute;bottom:12%;width:6px;height:6px;border-radius:50%;background:var(--ink)}
+/* calendar and booking details: side by side on a computer, stacked on a phone */
+.calgrid{display:grid;gap:20px}.calgrid .calbox,.calgrid .bk-card{max-width:none;min-width:0}
+.bk-card{border:1.5px solid var(--line);border-radius:28px;padding:20px 16px}.bk-card h3{font-size:24px}
+@media(max-width:859px){.bk-card{scroll-margin:70px 0 20px}}
+.bk-card h3{font-size:22px}.badge{display:inline-flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:700}.badge b{width:12px;height:12px;border-radius:50%}
+.dl{margin:14px 0 0}.dl div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1.5px solid var(--line)}.dl dt{color:var(--text2);font-size:15px}.dl dd{margin:0;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere}
+.bk-card .row{margin-top:18px}
+#bkm .mbox{max-width:560px;overscroll-behavior:contain}#bkm h3{font-size:23px}
+.offrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg2);border-radius:16px;padding:12px 14px;margin-top:14px;font-size:15px}.offrow .btn{flex:none;padding:10px 16px;font-size:15px}
+.bkf{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:14px}.bkf label{grid-column:span 3;font-size:14px;font-weight:700}.bkf .w{grid-column:1/-1}.bkf .t{grid-column:span 2}
+.bkf input,.bkf textarea{display:block;margin-top:4px;font-size:16px;font-weight:500;min-width:0}.bkf input{height:48px;-webkit-appearance:none;appearance:none}.bkf textarea{min-height:80px;resize:vertical}
+.bkf .opt{grid-column:1/-1;margin:6px 0 0;padding-top:14px;border-top:1.5px solid var(--line);font-size:14px;color:var(--text2)}
+@media(min-width:860px){.calgrid{grid-template-columns:minmax(0,460px) minmax(0,1fr);align-items:start}.bk-card{margin-top:84px;padding:20px 22px}}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:200}
 .sm{font-size:13px;color:var(--text2)}
 .copy{display:flex;gap:8px;margin:10px 0}.copy .btn{flex:none;padding:12px 18px}.copy input{min-width:0}
@@ -44,9 +58,10 @@ details>div{padding:0 14px 14px}
 <div class="tabs" id="tabs"><button data-t="cal" aria-pressed="true">Calendar</button><button data-t="site" aria-pressed="false">Site photos</button><button data-t="events" aria-pressed="false">Events</button><button data-t="gal" aria-pressed="false">Client galleries</button><button id="out">Log out</button></div>
 <div class="wrap">
 <section class="panel" id="p-cal"><h2>Availability calendar</h2>
-<p class="muted">Tap a weekend date to change it: green (available), then red (booked), then gray (unavailable). Changes save instantly. Weekdays stay gray.</p>
-<div class="calbox peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><div class="calhead"><button id="cprev">← Previous Month</button><strong id="cm"></strong><button id="cnext">Next Month →</button></div><div class="days" id="cdays"></div>
-<div class="legend"><span><b style="background:var(--ok)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div></div></section>
+<p class="muted">Tap a green date to add a booking or make it unavailable. Tap a red date to see its details. Clients can only ask for dates up to 2 months ahead.</p>
+<div class="calgrid"><div class="calbox peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><div class="calhead"><button id="cprev">← Previous Month</button><strong id="cm"></strong><button id="cnext">Next Month →</button></div><div class="days" id="cdays"></div>
+<div class="legend"><span><b style="background:var(--ok)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div><p class="sm" style="margin:10px 0 0">A dot on a date means it has booking details.</p></div>
+<div class="bk-card" id="bkv" aria-live="polite"></div></div></section>
 
 <section class="panel hidden" id="p-site"><h2>Site photos and sections</h2>
 <p class="muted">Photos and sections for the homepage and portfolio. Until you add photos to something, visitors see a placeholder there. Use ★ to choose a section's cover photo.</p>
@@ -66,6 +81,18 @@ details>div{padding:0 14px 14px}
 <div class="card peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><strong>New gallery</strong><div class="fld"><input type="text" id="gtitle" placeholder="Gallery title, e.g. Johor Rugby Tournament" aria-label="Gallery title"><button class="btn" id="gadd">Create gallery</button></div></div>
 <div id="glist"></div></section>
 </div></div>
+<div id="bkm" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="bkt"><div class="mbox" tabindex="-1"><h3 id="bkt"></h3><p class="sm" style="margin:4px 0 0">Only you can see these details. Visitors only see that the date is booked.</p>
+<div class="offrow" id="offrow"><span>Not working this day?</span><button type="button" class="btn ghost" id="mkoff">Make unavailable</button></div>
+<form class="bkf" id="bkf" autocomplete="off">
+<label class="w">Title<input type="text" name="title" maxlength="120" placeholder="e.g. Johor Rugby Tournament"></label>
+<label>Date<input type="date" name="date"></label><label>Start time<input type="time" name="time"></label>
+<label class="w">Venue<input type="text" name="venue" maxlength="200"></label>
+<label class="t">Hours<input type="number" name="hours" min="0" step="any" inputmode="decimal"></label><label class="t">Price (RM)<input type="number" name="price" min="0" step="any" inputmode="decimal"></label><label class="t">Pictures<input type="number" name="pictures" min="0" step="1" inputmode="numeric"></label>
+<p class="opt">Optional</p>
+<label>Client name<input type="text" name="client" maxlength="120"></label><label>Client phone<input type="tel" name="phone" maxlength="40"></label>
+<label class="w">Photo style<input type="text" name="style" maxlength="200" placeholder="e.g. bright, black and white, close-ups"></label>
+<label class="w">Notes<textarea name="notes" maxlength="3000"></textarea></label>
+<div class="row w"><button class="btn" id="bksave">Save booking</button><button type="button" class="btn ghost" id="bkno">Close</button></div></form></div></div>
 <div id="toast" class="hidden"></div>
 
 <script>
@@ -125,6 +152,7 @@ function manager(host,obj,persist,opt={}){
 async function load(){
   [S.site,S.events,S.av]=await Promise.all([pub("/api/data/site.json"),pub("/api/data/events.json"),pub("/api/data/availability.json")]);
   S.bk=new Set(S.av.booked||[]);S.off=new Set(S.av.unavailable||[]);
+  const b=await api("bookings");S.book=b.ok?await b.json():{};
   drawCal();drawSite();drawEvents();loadGalleries();
 }
 
@@ -132,26 +160,91 @@ async function load(){
 let Y=new Date().getFullYear(),M=new Date().getMonth();
 const MN=["January","February","March","April","May","June","July","August","September","October","November","December"],DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+const T0=new Date(),today=key(T0.getFullYear(),T0.getMonth(),T0.getDate());
+const long=k=>new Date(k+"T00:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const stOf=k=>S.bk.has(k)?"bk":S.off.has(k)?"un":"av",STN={bk:"booked",un:"unavailable",av:"available"};
+let SEL=today,dirty=false;
 function drawCal(){
   $("#cm").textContent=MN[M]+" "+Y;
-  const t=new Date();t.setHours(0,0,0,0);
   let h=DN.map(n=>`<div class="dn">${n}</div>`).join("");
   const first=new Date(Y,M,1).getDay(),n=new Date(Y,M+1,0).getDate();
   for(let i=0;i<first;i++)h+="<div></div>";
   for(let d=1;d<=n;d++){
-    const dt=new Date(Y,M,d),k=key(Y,M,d),we=dt.getDay()===0||dt.getDay()===6;
-    if(!we)h+=`<span class="d wd">${d}</span>`;
-    else if(dt<t)h+=`<span class="d un" style="opacity:.25;cursor:default">${d}</span>`;
-    else h+=`<button class="d ${S.bk.has(k)?"bk":S.off.has(k)?"un":"av"}" data-k="${k}" aria-label="${d} ${MN[M]} ${Y}">${d}</button>`;
+    const k=key(Y,M,d),st=stOf(k),has=!!S.book[k];
+    h+=`<button class="d ${st}${k<today?" past":""}${has?" has":""}${k===SEL?" sel":""}" data-k="${k}" aria-pressed="${k===SEL}" aria-label="${long(k)}, ${STN[st]}${has?", has booking details":""}">${d}</button>`;
   }
   $("#cdays").innerHTML=h;
-  $$("#cdays button").forEach(b=>b.onclick=async()=>{
-    const k=b.dataset.k;
-    if(!S.bk.has(k)&&!S.off.has(k))S.bk.add(k);else if(S.bk.has(k)){S.bk.delete(k);S.off.add(k)}else S.off.delete(k);
-    drawCal();
-    await put("data/availability",{booked:[...S.bk].sort(),unavailable:[...S.off].sort()});
-  });
+  $$("#cdays button").forEach(b=>b.onclick=()=>pick(b.dataset.k));
+  drawView();
 }
+/* green date: popup. Red or gray date: shown beside the calendar (below it on a phone). */
+function pick(k){
+  SEL=k;drawCal();
+  if(stOf(k)==="av"&&!S.book[k]&&k>=today)return openForm();
+  $(`#cdays [data-k="${k}"]`)?.focus({preventScroll:true});
+  if(innerWidth<860)$("#bkv").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+/* one save at a time, always on top of the newest stored calendar, so quick taps or a second device do not undo each other */
+let Q=Promise.resolve();
+const setDays=ch=>Q=Q.catch(()=>{}).then(async()=>{
+  try{
+    const a=await pub("/api/data/availability.json");if(!Array.isArray(a.booked))throw new Error("read");
+    const bk=new Set(a.booked),off=new Set(a.unavailable||[]);
+    for(const [k,st] of Object.entries(ch)){bk.delete(k);off.delete(k);if(st==="bk")bk.add(k);if(st==="un")off.add(k)}
+    await put("data/availability",{booked:[...bk].sort(),unavailable:[...off].sort()});S.bk=bk;S.off=off;
+  }catch(e){toast("Could not save the calendar. Please try again.");throw e}finally{drawCal()}
+});
+
+
+/* booking details (private) */
+const F=$("#bkf"),BM=$("#bkm");
+const clock=t=>new Date("2000-01-01T"+t).toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit",hour12:true});
+const SHOW=[["time","Start time",clock],["venue","Venue"],["hours","Hours"],["price","Price",v=>"RM "+v],["pictures","Pictures"],["client","Client"],["phone","Phone"],["style","Photo style"],["notes","Notes"]];
+function drawView(){
+  const b=S.book[SEL],st=stOf(SEL),color={bk:"--red",un:"--gray",av:"--ok"}[st],btn=(id,t,c="")=>`<button class="btn ${c}" id="${id}">${t}</button>`;
+  $("#bkv").innerHTML=`<h3>${b?esc(b.title):long(SEL)}</h3>${b?`<p class="muted" style="margin:4px 0 0">${long(SEL)}</p>`:""}<p class="badge"><b style="background:var(${color})"></b>${{bk:"Booked",un:"Unavailable",av:"Available"}[st]}</p>`+
+    (b?`<dl class="dl">${SHOW.filter(f=>b[f[0]]).map(([n,t,f])=>`<div><dt>${t}</dt><dd>${esc(f?f(b[n]):b[n])}</dd></div>`).join("")}</dl>`:`<p class="muted" style="margin:10px 0 0">${{bk:"This date is booked, but it has no details yet.",un:"Clients cannot ask for this date.",av:"No booking on this date."}[st]}</p>`)+
+    `<div class="row">${b?btn("vedit","Edit")+btn("vcancel","Cancel booking","ghost"):st==="bk"?btn("vedit","Add details")+btn("vcancel","Cancel booking","ghost"):st==="un"?btn("vopen","Make available"):btn("vedit","Add booking")}</div>`;
+  const on=(id,f)=>{const x=$("#"+id);if(x)x.onclick=f};
+  on("vedit",openForm);on("vcancel",cancelBk);on("vopen",()=>setDays({[SEL]:"av"}).catch(()=>{}));
+}
+function openForm(){
+  const b=S.book[SEL]||{};F.reset();dirty=false;
+  for(const i of F.querySelectorAll("[name]"))i.value=i.name==="date"?SEL:b[i.name]||"";
+  $("#bkt").textContent=(S.book[SEL]?"Edit booking: ":"Add booking: ")+long(SEL);
+  $("#offrow").classList.toggle("hidden",stOf(SEL)!=="av"||!!S.book[SEL]);
+  BM.classList.remove("hidden");const x=BM.firstElementChild;x.scrollTop=0;x.focus();
+}
+function closeForm(force){
+  if(force!==true&&dirty&&!confirm("These booking details are not saved. Close anyway?"))return;
+  dirty=false;BM.classList.add("hidden");$(`#cdays [data-k="${SEL}"]`)?.focus({preventScroll:true});
+}
+$("#bkno").onclick=closeForm;BM.onclick=e=>{if(e.target===BM)closeForm()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!BM.classList.contains("hidden"))closeForm()});
+$("#mkoff").onclick=()=>{
+  if(dirty&&!confirm("Make this date unavailable without saving what you typed?"))return;
+  closeForm(true);setDays({[SEL]:"un"}).catch(()=>{});
+};
+F.oninput=()=>dirty=true;
+addEventListener("beforeunload",e=>{if(dirty)e.preventDefault()});
+const reBook=async()=>{const r=await api("bookings");if(r.ok)S.book=await r.json()};
+F.onsubmit=async e=>{
+  e.preventDefault();
+  const b=Object.fromEntries(new FormData(F)),day=b.date,old=S.book[SEL]?SEL:"";
+  if(!b.title.trim())return toast("Enter a title");if(!day)return toast("Choose a date");
+  $("#bksave").disabled=true;
+  try{
+    const r=await api(`booking/${day}${old?"?from="+old:""}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+    if(!r.ok){const d=await r.json().catch(()=>({}));await reBook();drawCal();return toast(d.error||"Could not save the booking")}
+    await reBook();SEL=day;[Y,M]=[+day.slice(0,4),+day.slice(5,7)-1];closeForm(true);drawCal();
+    await setDays(old&&old!==day?{[old]:"av",[day]:"bk"}:{[day]:"bk"});toast("Booking saved ✓");
+  }catch(x){if(dirty)toast("Could not save. Check your internet and try again.")}
+  finally{$("#bksave").disabled=false}
+};
+async function cancelBk(){
+  const day=SEL,has=!!S.book[day];if(!confirm(`Cancel the booking on ${long(day)}? ${has?"Its details are deleted for good and the":"The"} date becomes available again.`))return;
+  try{if(has){const r=await api("booking/"+day,{method:"DELETE"});if(!r.ok)throw 0;await reBook()}await setDays({[day]:"av"});toast("Booking cancelled ✓")}catch(x){drawCal();toast("Could not cancel the booking. Please try again.")}
+};
 $("#cprev").onclick=()=>{M--;if(M<0){M=11;Y--}drawCal()};$("#cnext").onclick=()=>{M++;if(M>11){M=0;Y++}drawCal()};
 
 /* site photos */
