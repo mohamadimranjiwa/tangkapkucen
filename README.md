@@ -9,7 +9,7 @@ Menu names in Cloudflare change now and then, so look for the closest match. The
 
 1. **Create storage for photos first:** in the Cloudflare dashboard open **Storage & databases**, then **R2**, then **Overview**. Cloudflare asks you to complete a checkout to turn R2 on. Create a bucket named exactly `photo-site`. The site cannot deploy without it. You are only charged if you go over the free allowance (10 GB, 1 million writes and 10 million reads per month when last checked).
 2. **Update the files in GitHub.** `worker.js`, `wrangler.jsonc` and `.assetsignore` must be at the top level of the repository, not inside another folder. The `data` folder must be there too. Cloudflare then deploys automatically. The storage connection is already set in `wrangler.jsonc`.
-3. **Set your admin password:** open **Workers & Pages**, choose `selekpic`, then **Settings**. Under **Variables and Secrets** select **Add**, type **Secret**, name `ADMIN_PASSWORD`, and use a long password (4 random words is good). Select **Deploy**.
+3. **Set your admin password:** open **Workers & Pages**, choose `tangkapkucen`, then **Settings**. Under **Variables and Secrets** select **Add**, type **Secret**, name `ADMIN_PASSWORD`, and use a long password (4 random words is good). Select **Deploy**.
 4. Open `/admin` on your site's address and log in.
 
 ## Using the admin page
