@@ -15,6 +15,8 @@ Menu names in Cloudflare change now and then, so look for the closest match. The
 ## Using the admin page
 - **Calendar:** tap weekend dates to cycle green, red (booked), gray (unavailable). Saves instantly.
 - **Site photos:** set the hero photo and add photos to each category. Use the star to pick the cover. Until you add photos, visitors see placeholders.
+- **Homepage sections:** in Site photos, switch Portfolio, Recent events, How it works, Availability calendar or FAQ on or off. Switching off only hides a section.
+- **Photo sections:** in Site photos, add, rename, move or remove the cards under Portfolio. Old links keep working after a rename. Removing a section also deletes its photos.
 - **Events:** add an event (title, date, location), then add its photos and pick a cover. The 3 newest show on the homepage.
 - **Client galleries:** create a gallery, add photos (file names become the photo names clients see), copy the private link and send it on WhatsApp.
 - Photos are resized in your browser before upload (2000px for viewing, 800px for thumbnails), so uploads stay fast.

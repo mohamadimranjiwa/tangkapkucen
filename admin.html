@@ -2,37 +2,42 @@
 <html lang="en"><head><meta charset="utf-8"><title>Admin</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="/art/cat-head.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 <style>
-input[type=text],input[type=password],input[type=date]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:11px 12px;font:inherit}
+input[type=text],input[type=password],input[type=date]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:14px;color:var(--text);padding:12px 14px;font:inherit}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
 .tabs button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap}
 .tabs button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
-.panel{padding:24px 0 80px}.panel h2{font-size:30px;margin-bottom:6px}
-.card{background:var(--bg2);border-radius:8px;padding:14px;margin:12px 0}
-details{background:var(--bg2);border-radius:8px;margin:10px 0}
+.card.peek,.fld.peek{position:relative;margin-top:76px}.card .cat-peek,.fld .cat-peek{width:92px}.calbox{border:1.5px solid var(--line)}.panel{padding:24px 0 80px}.panel h2{font-size:30px;margin-bottom:6px}
+.card{background:var(--bg2);border-radius:var(--r);padding:16px;margin:12px 0}
+details{background:var(--bg2);border-radius:var(--r);margin:10px 0}
 summary{cursor:pointer;padding:14px;font-weight:600}summary small{color:var(--text2);font-weight:400}
 details>div{padding:0 14px 14px}
 .am{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:12px 0}
-.at{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--bg)}
+.at{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--bg)}
 .at img{width:100%;height:100%;object-fit:cover;display:block}
 .at button{position:absolute;top:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;padding:0}
-.at .x{right:4px}.at .c{left:4px}.at.cv .c{background:var(--accent);color:#052e12}
-.at b{position:absolute;left:0;right:0;bottom:0;font-size:11px;font-weight:500;background:rgba(0,0,0,.6);padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.at .x{right:4px}.at .c{left:4px}.at.cv .c{background:var(--accent);color:var(--ink)}
+.at b{position:absolute;left:0;right:0;bottom:0;font-size:11px;font-weight:500;color:#fff;background:rgba(0,0,0,.6);padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fld{display:grid;gap:8px;margin:8px 0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.tools input{flex:1 1 180px;width:auto!important}.tools .btn{padding:10px 16px}.tools .mv{width:46px;padding:10px 0}.tools .btn:disabled{opacity:.3;cursor:default}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1.5px solid var(--line);font-weight:700;cursor:pointer}.sw:last-child{border:0;padding-bottom:0}
+.sw input{appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#8D8A9E;position:relative;cursor:pointer}.sw input::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.sw input:checked{background:var(--ink)}.sw input:checked::after{left:24px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.d.wd{background:var(--gray);opacity:.2}
+.d.wd{background:#F5F4F8;color:#8D8A9E;font-weight:500}
 .d.un{cursor:pointer}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:200}
 .sm{font-size:13px;color:var(--text2)}
-.copy{display:flex;gap:8px;margin:10px 0}
-.heroimg{max-width:320px;aspect-ratio:16/10;border-radius:6px;overflow:hidden;margin:10px 0;background:var(--bg)}
+.copy{display:flex;gap:8px;margin:10px 0}.copy .btn{flex:none;padding:12px 18px}.copy input{min-width:0}
+.heroimg{max-width:320px;aspect-ratio:16/10;border-radius:14px;overflow:hidden;margin:10px 0;background:var(--bg)}
 .heroimg img,.heroimg .ph{width:100%;height:100%;object-fit:cover}
 </style></head>
 <body>
 <div id="login" class="wrap hidden" style="max-width:420px;padding-top:80px">
-  <h1 style="font-size:44px">Admin</h1>
-  <div class="fld"><input type="password" id="pw" placeholder="Password" autocomplete="current-password" aria-label="Password"><button class="btn" id="go">Log in</button><p id="err" class="sm" style="color:var(--red);margin:0"></p></div>
+  <h1 style="font-size:38px">Admin</h1>
+  <div class="fld peek" style="margin-top:34px"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><input type="password" id="pw" placeholder="Password" autocomplete="current-password" aria-label="Password"><button class="btn" id="go">Log in</button><p id="err" class="sm" style="color:var(--red);margin:0"></p></div>
 </div>
 
 <div id="app" class="hidden">
@@ -40,22 +45,25 @@ details>div{padding:0 14px 14px}
 <div class="wrap">
 <section class="panel" id="p-cal"><h2>Availability calendar</h2>
 <p class="muted">Tap a weekend date to change it: green (available), then red (booked), then gray (unavailable). Changes save instantly. Weekdays stay gray.</p>
-<div class="calbox"><div class="calhead"><button id="cprev">← Previous Month</button><strong id="cm"></strong><button id="cnext">Next Month →</button></div><div class="days" id="cdays"></div>
-<div class="legend"><span><b style="background:var(--accent)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div></div></section>
+<div class="calbox peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><div class="calhead"><button id="cprev">← Previous Month</button><strong id="cm"></strong><button id="cnext">Next Month →</button></div><div class="days" id="cdays"></div>
+<div class="legend"><span><b style="background:var(--ok)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div></div></section>
 
-<section class="panel hidden" id="p-site"><h2>Site photos</h2>
-<p class="muted">Photos for the homepage and portfolio. Until you add photos to something, visitors see a placeholder there. Use ★ to choose a category's cover photo.</p>
-<div class="card"><strong>Hero photo (top of the homepage)</strong><div class="heroimg" id="heroimg"></div>
+<section class="panel hidden" id="p-site"><h2>Site photos and sections</h2>
+<p class="muted">Photos and sections for the homepage and portfolio. Until you add photos to something, visitors see a placeholder there. Use ★ to choose a section's cover photo.</p>
+<div class="card peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><strong>Hero photo (top of the homepage)</strong><div class="heroimg" id="heroimg"></div>
 <label class="btn ghost" style="cursor:pointer">Choose hero photo<input type="file" accept="image/*" id="herofile" hidden></label></div>
-<div id="cats"></div></section>
+<div class="card"><strong>Homepage sections</strong><p class="sm" style="margin:2px 0 6px">Switch a section off to hide it from visitors. Nothing is deleted. The main photo and Contact always show.</p><div id="secs"></div></div>
+<h3 style="margin:28px 0 4px;font-size:22px">Photo sections</h3><p class="sm" style="margin:0">These are the cards under "Portfolio". Open one to rename it, move it, remove it or add photos.</p>
+<div id="cats"></div>
+<div class="card"><strong>Add a photo section</strong><div class="fld"><input type="text" id="ctitle" maxlength="40" placeholder="Section name, e.g. Weddings" aria-label="Section name"><button class="btn" id="cadd">Add section</button></div></div></section>
 
 <section class="panel hidden" id="p-events"><h2>Events</h2>
-<div class="card"><strong>Add an event</strong><div class="fld"><input type="text" id="etitle" placeholder="Event title" aria-label="Event title"><div class="two"><input type="date" id="edate" aria-label="Event date"><input type="text" id="eloc" placeholder="Location (optional)" aria-label="Location"></div><button class="btn" id="eadd">Add event</button></div></div>
+<div class="card peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><strong>Add an event</strong><div class="fld"><input type="text" id="etitle" placeholder="Event title" aria-label="Event title"><div class="two"><input type="date" id="edate" aria-label="Event date"><input type="text" id="eloc" placeholder="Location (optional)" aria-label="Location"></div><button class="btn" id="eadd">Add event</button></div></div>
 <div id="elist"></div></section>
 
 <section class="panel hidden" id="p-gal"><h2>Client galleries</h2>
 <p class="muted">Create a gallery, add the client's photos, then copy the private link and send it to them on WhatsApp.</p>
-<div class="card"><strong>New gallery</strong><div class="fld"><input type="text" id="gtitle" placeholder="Gallery title, e.g. Johor Rugby Tournament" aria-label="Gallery title"><button class="btn" id="gadd">Create gallery</button></div></div>
+<div class="card peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><strong>New gallery</strong><div class="fld"><input type="text" id="gtitle" placeholder="Gallery title, e.g. Johor Rugby Tournament" aria-label="Gallery title"><button class="btn" id="gadd">Create gallery</button></div></div>
 <div id="glist"></div></section>
 </div></div>
 <div id="toast" class="hidden"></div>
@@ -151,9 +159,38 @@ function drawSite(){
   const hero=()=>$("#heroimg").innerHTML=S.site.heroImage?`<img src="${S.site.heroImage}" alt="">`:'<div class="ph" style="--h:150"><i>PLACEHOLDER</i></div>';
   hero();
   $("#herofile").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));if(!a)return;const old=S.site.heroImage;S.site.heroImage=a.src;await put("data/site",S.site);await delImg(old);hero()};
-  $("#cats").innerHTML=S.site.categories.map((c,i)=>`<details><summary>${esc(c.title)} <small>· ${arr(c.photos).length} photos</small></summary><div data-i="${i}"></div></details>`).join("");
-  $$("#cats [data-i]").forEach(h=>manager(h,S.site.categories[+h.dataset.i],()=>put("data/site",S.site),{cover:true}));
+  drawSections();drawCats();
 }
+/* if saving fails, go back to what is really stored */
+const saveSite=()=>put("data/site",S.site).catch(async e=>{S.site=await pub("/api/data/site.json");drawSections();drawCats();throw e});
+const SECS=[["portfolio","Portfolio"],["events","Recent events"],["how","How it works"],["book","Availability calendar"],["faq","FAQ"]];
+function drawSections(){
+  const off=new Set(S.site.hidden||[]);
+  $("#secs").innerHTML=SECS.map(([id,n])=>`<label class="sw">${n}<input type="checkbox" role="switch" data-sec="${id}" ${off.has(id)?"":"checked"}></label>`).join("");
+  $$("#secs input").forEach(b=>b.onchange=()=>{b.checked?off.delete(b.dataset.sec):off.add(b.dataset.sec);S.site.hidden=[...off];saveSite()});
+}
+/* a free web address for a section name, ignoring the section itself */
+const catSlug=(title,me)=>{const base=slugify(title);let s=base,n=2;while(S.site.categories.some(x=>x!==me&&x.slug===s))s=base+"-"+n++;return s};
+function drawCats(open){
+  const C=S.site.categories;
+  $("#cats").innerHTML=C.map((c,i)=>`<details ${c===open?"open":""}><summary>${esc(c.title)} <small>· ${arr(c.photos).length} photos</small></summary><div><div class="tools"><input type="text" maxlength="40" value="${esc(c.title)}" aria-label="Section name" data-name="${i}"><button class="btn" data-save="${i}">Save name</button><button class="btn ghost mv" data-up="${i}" aria-label="Move ${esc(c.title)} up" ${i?"":"disabled"}>↑</button><button class="btn ghost mv" data-down="${i}" aria-label="Move ${esc(c.title)} down" ${i<C.length-1?"":"disabled"}>↓</button></div><div data-i="${i}"></div><button class="btn ghost" style="margin-top:12px" data-remove="${i}">Remove this section</button></div></details>`).join("")||'<p class="muted">No photo sections. The Portfolio part is hidden until you add one.</p>';
+  $$("#cats [data-i]").forEach(h=>manager(h,C[+h.dataset.i],saveSite,{cover:true}));
+  const on=(k,f)=>$$(`#cats [data-${k}]`).forEach(b=>b.onclick=()=>f(+b.dataset[k]));
+  on("save",async i=>{
+    const c=C[i],t=$(`#cats [data-name="${i}"]`).value.trim();if(!t)return toast("Enter a section name");
+    const s=catSlug(t,c);if(s!==c.slug){c.was=[...new Set([...(c.was||[]),c.slug])].filter(x=>x!==s);c.slug=s}
+    c.title=t;await saveSite();drawCats(c)});
+  const move=async(i,d)=>{const c=C[i];C.splice(i,1);C.splice(i+d,0,c);await saveSite();drawCats(c)};
+  on("up",i=>move(i,-1));on("down",i=>move(i,1));
+  on("remove",async i=>{
+    const c=C[i],ph=arr(c.photos);if(!confirm(`Remove "${c.title}"${ph.length?` and delete its ${ph.length} photo${ph.length>1?"s":""}`:""}? This cannot be undone.`))return;
+    C.splice(i,1);await saveSite();for(const p of ph)await delImg(srcOf(p));drawCats()});
+}
+$("#cadd").onclick=async()=>{
+  const t=$("#ctitle").value.trim();if(!t)return toast("Enter a section name");
+  const c={slug:catSlug(t),title:t,hue:Math.floor(Math.random()*360),cover:"",photos:[]};
+  S.site.categories.push(c);await saveSite();$("#ctitle").value="";drawCats(c);
+};
 
 /* events */
 const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";

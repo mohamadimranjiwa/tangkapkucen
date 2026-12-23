@@ -3,7 +3,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Sports and action photography: motorsport, football, rugby, tennis and events.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="/art/cat-head.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css"></head>
 <body><main>
 <div class="hero" id="hero"></div>
@@ -15,25 +16,28 @@
 <li><b>Pick your photos</b><span>Open your private gallery link, select photos and add comments.</span></li>
 <li><b>Get your edits</b><span>I edit your picks and send the final photos on WhatsApp.</span></li></ol></div></section>
 <section id="book" class="alt"><div class="wrap"><h2>Availability</h2>
-<div class="calbox"><div class="calhead"><button id="prev">← Previous Month</button><strong id="mlabel"></strong><button id="next">Next Month →</button></div>
+<div class="calbox peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><div class="calhead"><button id="prev">← Previous Month</button><strong id="mlabel"></strong><button id="next">Next Month →</button></div>
 <div class="days" id="days"></div>
-<div class="legend"><span><b style="background:var(--accent)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div></div>
+<div class="legend"><span><b style="background:var(--ok)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div></div>
 <p class="hint">I shoot on weekends only. Tap a green date to open WhatsApp with the date already filled in.</p></div></section>
 <section id="faq"><div class="wrap"><h2>FAQ</h2><div class="faq">
 <details><summary>How do I book a date?</summary><p>Tap a green date on the calendar. WhatsApp opens with the date filled in. After we agree on the details, I mark the date as booked.</p></details>
 <details><summary>When will I get my photos?</summary><p>Your private gallery link is sent within 5 days after the shoot, so you can start picking your favorites.</p></details>
 <details><summary>How do edit requests work?</summary><p>Open your gallery, select the photos you want, write your comments and tap Submit Request. WhatsApp opens with your message ready, and you press send. I then edit your picks and send the final photos on WhatsApp.</p></details>
 <details><summary>What if the weather is bad?</summary><p>If the event is cancelled or moved, we can switch to another open weekend date.</p></details></div></div></section>
-<section id="contact" class="contact alt"><div class="wrap"><h2>Contact</h2><p class="muted" style="margin:10px 0 0">Message me on WhatsApp or follow the work on Instagram.</p>
-<div class="row"><a class="btn" id="waBtn" target="_blank" rel="noopener" href="#">WhatsApp</a><a class="btn ghost" id="igBtn" target="_blank" rel="noopener" href="#">Instagram</a></div></div></section>
+<section id="contact" class="contact"><div class="wrap"><h2>Contact</h2><p class="muted" style="margin:10px 0 0">Message me on WhatsApp or follow the work on Instagram.</p>
+<div class="row"><a class="btn peach" id="waBtn" target="_blank" rel="noopener" href="#">WhatsApp</a><a class="btn ghost" id="igBtn" target="_blank" rel="noopener" href="#">Instagram</a></div><div class="spot"><img src="/art/cat-camera.svg" alt=""></div></div></section>
 </main><footer><div class="wrap">© <span id="yr"></span> <span id="nm"></span></div></footer>
 <script src="/app.js"></script>
 <script>
 boot().then(async()=>{
   const [ev,av]=await Promise.all([J("/api/data/events.json"),J("/api/data/availability.json")]);
   document.title=SITE.name+" – "+SITE.tagline;$("#nm").textContent=SITE.name;$("#yr").textContent=new Date().getFullYear();
-  $("#hero").innerHTML=pic(SITE.heroImage,150)+`<div class="wrap in"><h1>${SITE.name}</h1><p>${SITE.tagline}</p><div class="row"><a class="btn" href="#portfolio">View portfolio</a><a class="btn ghost" href="#book">Check availability</a></div></div>`;
-  $("#cats").innerHTML=SITE.categories.map(c=>`<a class="cat" href="/portfolio/${c.slug}">${pic(c.cover||list(c.photos)[0],c.hue,"",true)}<h3>${c.title}</h3></a>`).join("");
+  $("#hero").innerHTML=`<div class="shot">${pic(SITE.heroImage,150)}<div class="drip"></div></div><div class="sheet"><div class="wrap"><img class="cat-sit" src="/art/cat-camera.svg" alt=""><h1>${SITE.name}</h1><p>${SITE.tagline}</p><div class="row"><a class="btn" href="#portfolio">View portfolio</a><a class="btn ghost" href="#book">Check availability</a></div></div></div>`;
+  /* sections switched off in the admin page */
+  const hide=new Set(SITE.hidden||[]);if(!SITE.categories.length)hide.add("portfolio");
+  hide.forEach(id=>{const s=document.getElementById(id);if(s)s.classList.add("hidden");$$(`#hero a[href="#${id}"]`).forEach(a=>a.classList.add("hidden"))});
+  $("#cats").innerHTML=SITE.categories.map(c=>`<a class="cat" href="/portfolio/${c.slug}">${pic(c.cover||list(c.photos)[0],c.hue,"",true)}<h3>${esc(c.title)}</h3></a>`).join("");
   $("#evs").innerHTML=ev.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).map(e=>`<a class="ev" href="/event/${e.slug}">${pic(e.cover,e.hue,"",true)}<div class="t"><h3>${e.title}</h3><p>${fmt(e.date)}</p></div></a>`).join("");
   $("#waBtn").href="#";$("#waBtn").onclick=e=>{e.preventDefault();confirmSend("Hi, I would like to ask about photography.")};
   $("#igBtn").href=SITE.instagram;
