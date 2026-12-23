@@ -5,9 +5,9 @@ let SITE,lastFocus=null;
 const wa=t=>`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(t)}`;
 const fmt=d=>new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
 const list=p=>typeof p==="number"?Array(p).fill(""):(p||[]);
-/* pic(): real photo if a path is given, otherwise a clearly marked placeholder */
+/* pic(): real photo if a path is given, otherwise a plain drawing until photos are added */
 const thumb=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
-const pic=(src,h,cls="",small=false)=>src?`<img class="ph ${cls}" src="${small?thumb(src):src}" alt="" loading="lazy">`:`<div class="ph ${cls}" style="--h:${h}"><i>PLACEHOLDER</i></div>`;
+const pic=(src,h,cls="",small=false)=>src?`<img class="ph ${cls}" src="${small?thumb(src):src}" alt="" loading="lazy">`:`<div class="ph ${cls}" style="--h:${h}"></div>`;
 const grid=(photos,h)=>list(photos).map((s,i)=>pic(s,h+i*9,i%5===0?"tall":"",true)).join("");
 const missing=t=>{$("main").innerHTML=`<div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" alt="">${t}</div></div><img class="cat-peek floor" src="/art/cat-peek.svg" alt="">`};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -16,7 +16,7 @@ function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent
 function closeM(){$("#modal").classList.add("hidden");if(lastFocus&&lastFocus.focus)lastFocus.focus()}
 /* navigation tabs: bottom of the screen on phones, top of the page on computers */
 const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const NAV=[["hero","Home",ic('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>')],["portfolio","Portfolio",ic('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 17l5-5 4 4 3-3 6 5"/><circle cx="15.5" cy="9" r="1.5"/>')],["events","Events",ic('<path d="M6 21V4h12l-3 4 3 4H6"/>')],["book","Book",ic('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>')],["contact","Contact",ic('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/>')]];
+const NAV=[["hero","Home",ic('<path d="M4 11l8-7 8 7v9H4z"/><path class="i" d="M9 16h6"/>')],["portfolio","Portfolio",ic('<rect x="3" y="4" width="18" height="16" rx="3"/><path class="i" d="M6 16l4-4 3 3 2-2 3 3"/><circle class="i" cx="15.5" cy="8.8" r="1"/>')],["events","Events",ic('<path d="M6 21V4h13l-3 4.5 3 4.5H6"/>')],["book","Book",ic('<path d="M8 3v3M16 3v3"/><rect x="3" y="5" width="18" height="16" rx="3"/><path class="i" d="M6.5 11h11"/>')],["contact","Contact",ic('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path class="i" d="M9 12h6"/>')]];
 const setNav=id=>$$(".nav a").forEach(a=>a.dataset.n===id?a.setAttribute("aria-current","true"):a.removeAttribute("aria-current"));
 /* sections switched off in the admin page */
 const hiddenSecs=()=>{const h=new Set(SITE.hidden||[]);if(!SITE.categories.length)h.add("portfolio");return h};

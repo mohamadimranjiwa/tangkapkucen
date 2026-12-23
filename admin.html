@@ -10,7 +10,6 @@ input[type=text],input[type=password],input[type=date],input[type=time],input[ty
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
 .tabs button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap}
 .tabs button[aria-pressed=true]{background:var(--accent);color:var(--ink);border-color:var(--accent);font-weight:700}
-@media(hover:hover){.tabs button:hover{border-color:var(--accent)}}
 .card.peek,.fld.peek{position:relative;margin-top:76px}.card .cat-peek,.fld .cat-peek{width:92px}.calbox{border:1.5px solid var(--line)}.panel{padding:24px 0 80px}.panel h2{font-size:30px;margin-bottom:6px}
 .card{background:var(--bg2);border-radius:var(--r);padding:16px;margin:12px 0}
 details{background:var(--bg2);border-radius:var(--r);margin:10px 0}
@@ -28,12 +27,12 @@ details>div{padding:0 14px 14px}
 .sw input{appearance:none;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#8D8A9E;position:relative;cursor:pointer}.sw input::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}.sw input:checked{background:var(--focus)}.sw input:checked::after{left:24px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .d{position:relative}.d.un{border:2px solid transparent}.d.past{opacity:.4}.d.sel{opacity:1;color:var(--ink);font-weight:800;outline:2px solid var(--c);outline-offset:2px}
-.d.av{--c:var(--ok)}.d.bk{--c:var(--red)}.d.un{--c:#A5A2B5}.d.sel{background:var(--c);border-color:var(--c)}
-@media(hover:hover){.d:hover{background:var(--c);color:var(--ink)}}
+.d.av{--c:var(--ok)}.d.bk{--c:var(--red)}.d.un{--c:#A5A2B5}
+
 .d.has::after{content:"";position:absolute;bottom:12%;width:6px;height:6px;border-radius:50%;background:var(--ink)}
 /* calendar and booking details: side by side on a computer, stacked on a phone */
 .calgrid{display:grid;gap:20px}.calgrid .calbox,.calgrid .bk-card{max-width:none;min-width:0}
-.bk-card{border:1.5px solid var(--line);border-radius:28px;padding:20px 16px}.bk-card h3{font-size:24px}
+.bk-card{background:var(--bg);border:1.5px solid var(--line);border-radius:28px;padding:20px 16px}.bk-card h3{font-size:24px}
 @media(max-width:859px){.bk-card{scroll-margin:70px 0 20px}}
 .bk-card h3{font-size:22px}.badge{display:inline-flex;align-items:center;gap:8px;margin:10px 0 0;font-weight:700}.badge b{width:12px;height:12px;border-radius:50%}
 .dl{margin:14px 0 0}.dl div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1.5px solid var(--line)}.dl dt{color:var(--text2);font-size:15px}.dl dd{margin:0;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -66,7 +65,7 @@ details>div{padding:0 14px 14px}
 <div class="bk-card" id="bkv" aria-live="polite"></div></div></section>
 
 <section class="panel hidden" id="p-site"><h2>Site photos and sections</h2>
-<p class="muted">Photos and sections for the homepage and portfolio. Until you add photos to something, visitors see a placeholder there. Use ★ to choose a section's cover photo.</p>
+<p class="muted">Photos and sections for the homepage and portfolio. Until you add photos to something, visitors see a plain drawing there. Use ★ to choose a section's cover photo.</p>
 <div class="card peek"><img class="cat-peek" src="/art/cat-peek.svg" alt=""><strong>Hero photo (top of the homepage)</strong><div class="heroimg" id="heroimg"></div>
 <label class="btn ghost" style="cursor:pointer">Choose hero photo<input type="file" accept="image/*" id="herofile" hidden></label></div>
 <div class="card"><strong>Homepage sections</strong><p class="sm" style="margin:2px 0 6px">Switch a section off to hide it from visitors. Nothing is deleted. The main photo and Contact always show.</p><div id="secs"></div></div>
@@ -251,7 +250,7 @@ $("#cprev").onclick=()=>{M--;if(M<0){M=11;Y--}drawCal()};$("#cnext").onclick=()=
 
 /* site photos */
 function drawSite(){
-  const hero=()=>$("#heroimg").innerHTML=S.site.heroImage?`<img src="${S.site.heroImage}" alt="">`:'<div class="ph" style="--h:150"><i>PLACEHOLDER</i></div>';
+  const hero=()=>$("#heroimg").innerHTML=S.site.heroImage?`<img src="${S.site.heroImage}" alt="">`:'<div class="ph" style="--h:150"></div>';
   hero();
   $("#herofile").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));if(!a)return;const old=S.site.heroImage;S.site.heroImage=a.src;await put("data/site",S.site);await delImg(old);hero()};
   drawSections();drawCats();
