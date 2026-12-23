@@ -1,4 +1,4 @@
-/* Backend for the photography site (Cloudflare Pages "advanced mode").
+/* Backend for the photography site (Cloudflare Worker with static assets, configured in wrangler.jsonc).
    Needs: R2 bucket binding named BUCKET, secret ADMIN_PASSWORD, optional secret GOOGLE_API_KEY. */
 const enc = new TextEncoder();
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...h } });

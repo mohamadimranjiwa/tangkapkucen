@@ -162,7 +162,8 @@ function drawEvents(){
   $("#elist").innerHTML=S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<details><summary>${esc(e.title)} <small>· ${esc(e.date)} · ${arr(e.photos).length} photos</small></summary><div data-s="${esc(e.slug)}"></div></details>`).join("")||'<p class="muted">No events yet.</p>';
   $$("#elist [data-s]").forEach(h=>{
     const ev=S.events.find(x=>x.slug===h.dataset.s);
-    manager(h,ev,()=>put("data/events",S.events),{cover:true});
+    const box=document.createElement("div");h.appendChild(box); /* own box, so redrawing photos keeps the delete button */
+    manager(box,ev,()=>put("data/events",S.events),{cover:true});
     const del=document.createElement("button");del.className="btn ghost";del.style.marginTop="12px";del.textContent="Delete this event";
     del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;for(const p of arr(ev.photos))await delImg(srcOf(p));S.events=S.events.filter(x=>x!==ev);await put("data/events",S.events);drawEvents()};
     h.appendChild(del);

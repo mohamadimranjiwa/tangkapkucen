@@ -1,0 +1,14 @@
+{
+  "name": "Your Name Photography",
+  "tagline": "Sports and action photography",
+  "whatsapp": "60192340280",
+  "instagram": "https://instagram.com/yourhandle",
+  "heroImage": "",
+  "categories": [
+    {"slug": "motorsport", "title": "Motorsport", "hue": 8,   "cover": "", "photos": 12},
+    {"slug": "football",   "title": "Football",   "hue": 130, "cover": "", "photos": 12},
+    {"slug": "rugby",      "title": "Rugby",      "hue": 30,  "cover": "", "photos": 12},
+    {"slug": "tennis",     "title": "Tennis",     "hue": 70,  "cover": "", "photos": 12},
+    {"slug": "events",     "title": "Events",     "hue": 270, "cover": "", "photos": 12}
+  ]
+}

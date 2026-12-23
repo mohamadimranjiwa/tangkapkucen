@@ -1,0 +1,16 @@
+# Files that must never be served publicly by the website
+.git
+.gitignore
+.assetsignore
+.wrangler
+.dev.vars*
+.env*
+.claude
+node_modules
+worker.js
+wrangler.jsonc
+dev-server.py
+README.md
+CLAUDE.md
+handoff.md
+docs
