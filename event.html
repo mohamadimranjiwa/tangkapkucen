@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Event</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css"></head>
+<body><main><div class="wrap"><a class="back" href="/#events">← Back to homepage</a><div class="cover" id="cv"></div>
+<div class="ph-head" style="padding-top:18px"><h1 id="t"></h1><p class="muted" id="m" style="margin:6px 0 0"></p></div><div class="pgrid" id="g"></div></div></main>
+<script src="/app.js"></script>
+<script>
+boot().then(async()=>{
+  const e=(await J("/api/data/events.json")).find(x=>x.slug===slug());
+  if(!e)return missing("This event was not found.");
+  document.title=e.title+" – "+SITE.name;$("#t").textContent=e.title;
+  $("#m").textContent=fmt(e.date)+(e.location?" · "+e.location:"");
+  $("#cv").innerHTML=pic(e.cover,e.hue);$("#g").innerHTML=grid(e.photos,e.hue);
+});
+</script></body></html>

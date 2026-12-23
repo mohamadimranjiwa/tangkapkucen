@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Client gallery</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css"></head>
+<body><main>
+<div class="wrap"><div class="ph-head" style="padding-top:24px"><h1 id="t"></h1><p class="muted" style="margin:6px 0 0">Tap a photo to view it large. Tap the circle to select it. Add your comments, then submit your request.</p></div><div class="gal" id="gal"></div></div>
+<div class="tray"><div class="wrap">
+<div class="top"><strong>Selected: <span id="cnt">0</span></strong><span class="sel" id="selNames">No photos selected yet</span></div>
+<textarea id="cm" aria-label="Comments" placeholder="e.g. Please brighten exposure slightly."></textarea>
+<div class="row"><button class="btn" id="send" aria-disabled="true">Submit Request</button><button class="btn ghost" id="clear">Clear selection</button></div>
+<p class="note">WhatsApp opens with your message ready. Review it and press send yourself.</p></div></div></main>
+<div id="lb" class="lb hidden" role="dialog" aria-modal="true" aria-label="Photo viewer"><button class="lbx" id="lbx" aria-label="Close viewer">✕</button><button class="lbn l" id="lbp" aria-label="Previous photo">‹</button><div class="lbimg" id="lbimg"></div><button class="lbn r" id="lbnx" aria-label="Next photo">›</button><div class="lbbar"><strong id="lbname"></strong><button class="btn" id="lbsel">Select this photo</button></div></div>
+<script src="/app.js"></script>
+<script>
+boot().then(async()=>{
+  let g;try{g=await J(`/api/gallery/${slug()}`)}catch(e){return missing("This gallery link is not valid. Please check the link you were sent, or message me on WhatsApp.")}
+  document.title=g.title+" – "+SITE.name;$("#t").textContent=g.title;
+  const raw=list(g.photos),files=raw.map(x=>typeof x==="object"?x.src:x),names=raw.map((x,i)=>typeof x==="object"&&x.name?x.name:(x?String(x).split("/").pop().replace(/\.[^.]+$/,""):"IMG"+String(i+1).padStart(3,"0")));
+  let chosen=[],cur=0,tx=null;
+  $("#gal").innerHTML=names.map((n,i)=>`<div class="g" data-n="${n}"><button class="op" data-i="${i}" aria-label="View photo ${n}">${pic(files[i],30+i*6,"",true)}</button><span class="no">${n}</span><button class="ck" aria-pressed="false" aria-label="Select photo ${n}"></button></div>`).join("");
+  const msg=()=>`Gallery: ${g.title}\n\nSelected Photos:\n\n${chosen.join("\n")}\n\nComments:\n\n${$("#cm").value.trim()||"(none)"}`;
+  function upd(){
+    $("#cnt").textContent=chosen.length;$("#selNames").textContent=chosen.length?chosen.join(", "):"No photos selected yet";
+    chosen.length?$("#send").removeAttribute("aria-disabled"):$("#send").setAttribute("aria-disabled","true");
+    const b=$("#lbsel"),on=chosen.includes(names[cur]);b.textContent=on?"Selected ✓ (tap to remove)":"Select this photo";b.className=on?"btn ghost":"btn";
+  }
+  $$(".g .ck").forEach(c=>c.onclick=()=>{
+    const el=c.parentNode,n=el.dataset.n,i=chosen.indexOf(n);
+    if(i>-1)chosen.splice(i,1);else chosen.push(n);
+    chosen.sort((a,b)=>names.indexOf(a)-names.indexOf(b));
+    el.classList.toggle("on",i===-1);c.setAttribute("aria-pressed",i===-1);upd();
+  });
+  $("#cm").oninput=upd;
+  $("#clear").onclick=()=>{chosen=[];$$(".g").forEach(el=>{el.classList.remove("on");el.querySelector(".ck").setAttribute("aria-pressed","false")});upd()};
+  $("#send").onclick=()=>{if(chosen.length)confirmSend(msg())};
+  /* full-screen viewer */
+  const show=i=>{cur=(i+names.length)%names.length;$("#lbimg").innerHTML=pic(files[cur],30+cur*6);$("#lbname").textContent=names[cur];upd()};
+  const closeLb=()=>$("#lb").classList.add("hidden");
+  $$(".g .op").forEach(b=>b.onclick=()=>{$("#lb").classList.remove("hidden");show(+b.dataset.i);$("#lbx").focus()});
+  $("#lbx").onclick=closeLb;$("#lbp").onclick=()=>show(cur-1);$("#lbnx").onclick=()=>show(cur+1);
+  $("#lbsel").onclick=()=>document.querySelector(`.g[data-n="${names[cur]}"] .ck`).click();
+  $("#lb").addEventListener("touchstart",e=>{tx=e.touches[0].clientX},{passive:true});
+  $("#lb").addEventListener("touchend",e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>50)show(cur+(dx<0?1:-1))});
+  document.addEventListener("keydown",e=>{if($("#lb").classList.contains("hidden"))return;if(e.key==="Escape")closeLb();if(e.key==="ArrowLeft")show(cur-1);if(e.key==="ArrowRight")show(cur+1)});
+  upd();
+});
+</script></body></html>

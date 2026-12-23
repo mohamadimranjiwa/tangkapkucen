@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="/style.css">
+<style>
+input[type=text],input[type=password],input[type=date]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);padding:11px 12px;font:inherit}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
+.tabs button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.panel{padding:24px 0 80px}.panel h2{font-size:30px;margin-bottom:6px}
+.card{background:var(--bg2);border-radius:8px;padding:14px;margin:12px 0}
+details{background:var(--bg2);border-radius:8px;margin:10px 0}
+summary{cursor:pointer;padding:14px;font-weight:600}summary small{color:var(--text2);font-weight:400}
+details>div{padding:0 14px 14px}
+.am{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:12px 0}
+.at{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--bg)}
+.at img{width:100%;height:100%;object-fit:cover;display:block}
+.at button{position:absolute;top:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;padding:0}
+.at .x{right:4px}.at .c{left:4px}.at.cv .c{background:var(--accent);color:#052e12}
+.at b{position:absolute;left:0;right:0;bottom:0;font-size:11px;font-weight:500;background:rgba(0,0,0,.6);padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fld{display:grid;gap:8px;margin:8px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.d.wd{background:var(--gray);opacity:.2}
+.d.un{cursor:pointer}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:200}
+.sm{font-size:13px;color:var(--text2)}
+.copy{display:flex;gap:8px;margin:10px 0}
+.heroimg{max-width:320px;aspect-ratio:16/10;border-radius:6px;overflow:hidden;margin:10px 0;background:var(--bg)}
+.heroimg img,.heroimg .ph{width:100%;height:100%;object-fit:cover}
+</style></head>
+<body>
+<div id="login" class="wrap hidden" style="max-width:420px;padding-top:80px">
+  <h1 style="font-size:44px">Admin</h1>
+  <div class="fld"><input type="password" id="pw" placeholder="Password" autocomplete="current-password" aria-label="Password"><button class="btn" id="go">Log in</button><p id="err" class="sm" style="color:var(--red);margin:0"></p></div>
+</div>
+
+<div id="app" class="hidden">
+<div class="tabs" id="tabs"><button data-t="cal" aria-pressed="true">Calendar</button><button data-t="site" aria-pressed="false">Site photos</button><button data-t="events" aria-pressed="false">Events</button><button data-t="gal" aria-pressed="false">Client galleries</button><button id="out">Log out</button></div>
+<div class="wrap">
+<section class="panel" id="p-cal"><h2>Availability calendar</h2>
+<p class="muted">Tap a weekend date to change it: green (available), then red (booked), then gray (unavailable). Changes save instantly. Weekdays stay gray.</p>
+<div class="calbox"><div class="calhead"><button id="cprev">← Previous Month</button><strong id="cm"></strong><button id="cnext">Next Month →</button></div><div class="days" id="cdays"></div>
+<div class="legend"><span><b style="background:var(--accent)"></b>Available</span><span><b style="background:var(--red)"></b>Booked</span><span><b style="background:var(--gray)"></b>Unavailable</span></div></div></section>
+
+<section class="panel hidden" id="p-site"><h2>Site photos</h2>
+<p class="muted">Photos for the homepage and portfolio. Until you add photos to something, visitors see a placeholder there. Use ★ to choose a category's cover photo.</p>
+<div class="card"><strong>Hero photo (top of the homepage)</strong><div class="heroimg" id="heroimg"></div>
+<label class="btn ghost" style="cursor:pointer">Choose hero photo<input type="file" accept="image/*" id="herofile" hidden></label></div>
+<div id="cats"></div></section>
+
+<section class="panel hidden" id="p-events"><h2>Events</h2>
+<div class="card"><strong>Add an event</strong><div class="fld"><input type="text" id="etitle" placeholder="Event title" aria-label="Event title"><div class="two"><input type="date" id="edate" aria-label="Event date"><input type="text" id="eloc" placeholder="Location (optional)" aria-label="Location"></div><button class="btn" id="eadd">Add event</button></div></div>
+<div id="elist"></div></section>
+
+<section class="panel hidden" id="p-gal"><h2>Client galleries</h2>
+<p class="muted">Create a gallery, add the client's photos, then copy the private link and send it to them on WhatsApp.</p>
+<div class="card"><strong>New gallery</strong><div class="fld"><input type="text" id="gtitle" placeholder="Gallery title, e.g. Johor Rugby Tournament" aria-label="Gallery title"><button class="btn" id="gadd">Create gallery</button></div></div>
+<div id="glist"></div></section>
+</div></div>
+<div id="toast" class="hidden"></div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const S={};let TT;
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(TT);TT=setTimeout(()=>t.classList.add("hidden"),m.endsWith("…")?120000:2200)};
+const api=(p,o={})=>fetch("/api/admin/"+p,{...o,headers:{"X-Admin":"1",...(o.headers||{})}}).then(r=>{if(r.status===401){showLogin();throw new Error("login")}return r});
+const put=async(p,obj)=>{const r=await api(p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)});if(!r.ok){toast("Could not save");throw new Error("save")}toast("Saved ✓")};
+const pub=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
+const delImg=s=>s&&s.startsWith("/img/")?api("img?src="+encodeURIComponent(s),{method:"DELETE"}):0;
+const srcOf=e=>typeof e==="object"?e.src:e,th=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
+const arr=x=>Array.isArray(x)?x:[];
+
+/* login */
+function showLogin(){$("#app").classList.add("hidden");$("#login").classList.remove("hidden")}
+async function init(){
+  try{const r=await fetch("/api/admin/status",{headers:{"X-Admin":"1"}});if(r.status!==200)return showLogin();S.drive=(await r.json()).drive;await load();$("#login").classList.add("hidden");$("#app").classList.remove("hidden")}catch(e){showLogin()}
+}
+async function login(){
+  $("#err").textContent="";
+  const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#pw").value})});
+  if(r.ok){$("#pw").value="";init()}else $("#err").textContent="Wrong password";
+}
+$("#go").onclick=login;$("#pw").onkeydown=e=>{if(e.key==="Enter")login()};
+$("#out").onclick=async()=>{await api("logout",{method:"POST"}).catch(()=>{});location.reload()};
+$$("#tabs [data-t]").forEach(b=>b.onclick=()=>{$$("#tabs [data-t]").forEach(x=>x.setAttribute("aria-pressed",x===b));["cal","site","events","gal"].forEach(t=>$("#p-"+t).classList.toggle("hidden",t!==b.dataset.t))});
+
+/* photo processing and upload (resized in the browser first) */
+const scale=(b,max,q)=>{const r=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return new Promise(res=>c.toBlob(res,"image/jpeg",q))};
+async function uploadFile(f){
+  const id=crypto.randomUUID().replace(/-/g,"").slice(0,16);
+  const bmp=await createImageBitmap(f,{imageOrientation:"from-image"});
+  const parts=[[await scale(bmp,2000,.86),0],[await scale(bmp,800,.8),1]];
+  for(const [b,t] of parts){const r=await api(`upload?id=${id}&t=${t}`,{method:"PUT",headers:{"Content-Type":"image/jpeg"},body:b});if(!r.ok)throw new Error("upload")}
+  return {src:`/img/${id}.jpg`,name:f.name.replace(/\.[^.]+$/,"")};
+}
+async function uploadMany(files){
+  const out=[];let n=0;
+  for(const f of files){toast(`Uploading ${++n} of ${files.length}…`);try{out.push(await uploadFile(f))}catch(e){console.warn(f.name,e);toast("Could not upload "+f.name)}}
+  if(out.length)toast("Uploaded ✓");return out;
+}
+
+/* reusable photo grid: obj.photos (and obj.cover) are edited, persist() saves */
+function manager(host,obj,persist,opt={}){
+  const L=()=>arr(obj.photos);
+  const render=()=>{
+    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${th(s)}" alt="" loading="lazy">${opt.objects&&e.name?`<b>${esc(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as cover">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple hidden></label>`;
+    host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;obj.photos=L().concat(opt.objects?added:added.map(a=>a.src));await persist();render()};
+    host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;const [e]=L().splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover="";await delImg(srcOf(e));await persist();render()});
+    host.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{obj.cover=srcOf(L()[+b.dataset.c]);await persist();render()});
+  };
+  render();return {render};
+}
+
+/* load everything */
+async function load(){
+  [S.site,S.events,S.av]=await Promise.all([pub("/api/data/site.json"),pub("/api/data/events.json"),pub("/api/data/availability.json")]);
+  S.bk=new Set(S.av.booked||[]);S.off=new Set(S.av.unavailable||[]);
+  drawCal();drawSite();drawEvents();loadGalleries();
+}
+
+/* calendar */
+let Y=new Date().getFullYear(),M=new Date().getMonth();
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"],DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+function drawCal(){
+  $("#cm").textContent=MN[M]+" "+Y;
+  const t=new Date();t.setHours(0,0,0,0);
+  let h=DN.map(n=>`<div class="dn">${n}</div>`).join("");
+  const first=new Date(Y,M,1).getDay(),n=new Date(Y,M+1,0).getDate();
+  for(let i=0;i<first;i++)h+="<div></div>";
+  for(let d=1;d<=n;d++){
+    const dt=new Date(Y,M,d),k=key(Y,M,d),we=dt.getDay()===0||dt.getDay()===6;
+    if(!we)h+=`<span class="d wd">${d}</span>`;
+    else if(dt<t)h+=`<span class="d un" style="opacity:.25;cursor:default">${d}</span>`;
+    else h+=`<button class="d ${S.bk.has(k)?"bk":S.off.has(k)?"un":"av"}" data-k="${k}" aria-label="${d} ${MN[M]} ${Y}">${d}</button>`;
+  }
+  $("#cdays").innerHTML=h;
+  $$("#cdays button").forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.k;
+    if(!S.bk.has(k)&&!S.off.has(k))S.bk.add(k);else if(S.bk.has(k)){S.bk.delete(k);S.off.add(k)}else S.off.delete(k);
+    drawCal();
+    await put("data/availability",{booked:[...S.bk].sort(),unavailable:[...S.off].sort()});
+  });
+}
+$("#cprev").onclick=()=>{M--;if(M<0){M=11;Y--}drawCal()};$("#cnext").onclick=()=>{M++;if(M>11){M=0;Y++}drawCal()};
+
+/* site photos */
+function drawSite(){
+  const hero=()=>$("#heroimg").innerHTML=S.site.heroImage?`<img src="${S.site.heroImage}" alt="">`:'<div class="ph" style="--h:150"><i>PLACEHOLDER</i></div>';
+  hero();
+  $("#herofile").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));if(!a)return;const old=S.site.heroImage;S.site.heroImage=a.src;await put("data/site",S.site);await delImg(old);hero()};
+  $("#cats").innerHTML=S.site.categories.map((c,i)=>`<details><summary>${esc(c.title)} <small>· ${arr(c.photos).length} photos</small></summary><div data-i="${i}"></div></details>`).join("");
+  $$("#cats [data-i]").forEach(h=>manager(h,S.site.categories[+h.dataset.i],()=>put("data/site",S.site),{cover:true}));
+}
+
+/* events */
+const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";
+function drawEvents(){
+  $("#edate").value=$("#edate").value||new Date().toISOString().slice(0,10);
+  $("#elist").innerHTML=S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<details><summary>${esc(e.title)} <small>· ${esc(e.date)} · ${arr(e.photos).length} photos</small></summary><div data-s="${esc(e.slug)}"></div></details>`).join("")||'<p class="muted">No events yet.</p>';
+  $$("#elist [data-s]").forEach(h=>{
+    const ev=S.events.find(x=>x.slug===h.dataset.s);
+    manager(h,ev,()=>put("data/events",S.events),{cover:true});
+    const del=document.createElement("button");del.className="btn ghost";del.style.marginTop="12px";del.textContent="Delete this event";
+    del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;for(const p of arr(ev.photos))await delImg(srcOf(p));S.events=S.events.filter(x=>x!==ev);await put("data/events",S.events);drawEvents()};
+    h.appendChild(del);
+  });
+}
+$("#eadd").onclick=async()=>{
+  const title=$("#etitle").value.trim();if(!title)return toast("Enter an event title");
+  let slug=slugify(title),n=2;while(S.events.some(x=>x.slug===slug))slug=slugify(title)+"-"+n++;
+  S.events.push({slug,title,date:$("#edate").value,location:$("#eloc").value.trim(),hue:Math.floor(Math.random()*360),cover:"",photos:[]});
+  await put("data/events",S.events);$("#etitle").value="";$("#eloc").value="";drawEvents();
+};
+
+/* client galleries */
+async function loadGalleries(){
+  const list=await(await api("galleries")).json();
+  $("#glist").innerHTML=list.map(g=>`<details data-id="${g.id}"><summary>${esc(g.title)} <small>· ${g.count} photos</small></summary><div></div></details>`).join("")||'<p class="muted">No galleries yet.</p>';
+  $$("#glist details").forEach(d=>d.addEventListener("toggle",()=>{if(d.open&&!d.dataset.l){d.dataset.l=1;openGallery(d)}}));
+}
+async function openGallery(d){
+  const id=d.dataset.id,g=await pub("/api/gallery/"+id),host=d.querySelector("div"),url=location.origin+"/client-gallery/"+id;
+  host.innerHTML=`<div class="copy"><input type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><div data-m></div>
+  <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as "Anyone with the link". Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step "Google Drive import".</p>`}</div>
+  <button class="btn ghost" data-del>Delete this gallery</button>`;
+  host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent="Copied ✓"}catch(x){host.querySelector("input").select()}};
+  const mgr=manager(host.querySelector("[data-m]"),g,()=>put("gallery/"+id,g),{objects:true});
+  const imp=host.querySelector("[data-imp]");
+  if(imp)imp.onclick=()=>importDrive(g,id,host.querySelector("[data-drive]").value.trim(),mgr);
+  host.querySelector("[data-del]").onclick=async()=>{if(!confirm("Delete this gallery and all its photos?"))return;await api("gallery/"+id,{method:"DELETE"});toast("Deleted ✓");loadGalleries()};
+}
+async function importDrive(g,id,url,mgr){
+  if(!url)return toast("Paste a Drive folder link first");
+  toast("Reading the folder…");
+  const r=await api("drive-list",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})}),d=await r.json();
+  if(!r.ok)return toast(d.error||"Could not read the folder");
+  if(!d.files.length)return toast("No photos found in that folder");
+  g.photos=arr(g.photos);let n=0;
+  for(const f of d.files){
+    toast(`Importing ${++n} of ${d.files.length}…`);
+    try{const res=await api("drive-file?id="+f.id);if(!res.ok)throw new Error("download");g.photos.push(await uploadFile(new File([await res.blob()],f.name)))}catch(e){console.warn("skipped",f.name,e)}
+    if(n%10===0)await put("gallery/"+id,g);
+  }
+  await put("gallery/"+id,g);mgr.render();toast("Import finished ✓");
+}
+$("#gadd").onclick=async()=>{
+  const title=$("#gtitle").value.trim();if(!title)return toast("Enter a gallery title");
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(7)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
+  await put("gallery/"+id,{title,photos:[]});$("#gtitle").value="";loadGalleries();
+};
+
+init();
+</script></body></html>
