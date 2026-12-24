@@ -2,13 +2,20 @@
   "name": "tangkapkucen",
   "main": "worker.js",
   "compatibility_date": "2026-12-17",
+  // Old versions of the site must not stay open at their own web address.
+  "preview_urls": false,
+  // Slows down password and gallery-link guessing: tries per minute for each visitor.
+  "ratelimits": [
+    { "name": "LOGIN_LIMIT", "namespace_id": "7101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "GALLERY_LIMIT", "namespace_id": "7102", "simple": { "limit": 60, "period": 60 } }
+  ],
   "observability": { "enabled": true },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Pages handled by worker.js. Everything else is served as a plain file.
-    "run_worker_first": ["/api/*", "/img/*", "/portfolio", "/portfolio/*", "/event/*", "/client-gallery/*"]
+    "run_worker_first": ["/admin", "/admin.html", "/api/*", "/img/*", "/portfolio", "/portfolio/*", "/event/*", "/client-gallery/*"]
   },
   // The bucket "photo-site" must exist in Cloudflare R2 before deploying.
   "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "photo-site" }]

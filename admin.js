@@ -1,0 +1,248 @@
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const S={};let TT;
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(TT);TT=setTimeout(()=>t.classList.add("hidden"),m.endsWith("…")?120000:2200)};
+const api=(p,o={})=>fetch("/api/admin/"+p,{...o,headers:{"X-Admin":"1",...(o.headers||{})}}).then(r=>{if(r.status===401){showLogin();throw new Error("login")}return r});
+const put=async(p,obj)=>{const r=await api(p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)});if(!r.ok){toast("Could not save");throw new Error("save")}toast("Saved ✓")};
+const pub=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
+const delImg=s=>s&&s.startsWith("/img/")?api("img?src="+encodeURIComponent(s),{method:"DELETE"}):0;
+const srcOf=e=>typeof e==="object"?e.src:e,th=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
+const arr=x=>Array.isArray(x)?x:[];
+
+/* login */
+function showLogin(){$("#app").classList.add("hidden");$("#login").classList.remove("hidden")}
+async function init(){
+  try{const r=await fetch("/api/admin/status",{headers:{"X-Admin":"1"}});if(r.status!==200)return showLogin();S.drive=(await r.json()).drive;await load();$("#login").classList.add("hidden");$("#app").classList.remove("hidden")}catch(e){showLogin()}
+}
+async function login(){
+  $("#err").textContent="";
+  const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#pw").value})});
+  if(r.ok){$("#pw").value="";init()}else $("#err").textContent=r.status===429?"Too many tries. Wait one minute, then try again.":"Wrong password";
+}
+$("#go").onclick=login;$("#pw").onkeydown=e=>{if(e.key==="Enter")login()};
+$("#out").onclick=async()=>{await api("logout",{method:"POST"}).catch(()=>{});location.reload()};
+$$("#tabs [data-t]").forEach(b=>b.onclick=()=>{$$("#tabs [data-t]").forEach(x=>x.setAttribute("aria-pressed",x===b));["cal","site","events","gal"].forEach(t=>$("#p-"+t).classList.toggle("hidden",t!==b.dataset.t))});
+
+/* photo processing and upload (resized in the browser first) */
+const scale=(b,max,q)=>{const r=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return new Promise(res=>c.toBlob(res,"image/jpeg",q))};
+async function uploadFile(f){
+  const id=crypto.randomUUID().replace(/-/g,"").slice(0,16);
+  const bmp=await createImageBitmap(f,{imageOrientation:"from-image"});
+  const parts=[[await scale(bmp,2000,.86),0],[await scale(bmp,800,.8),1]];
+  for(const [b,t] of parts){const r=await api(`upload?id=${id}&t=${t}`,{method:"PUT",headers:{"Content-Type":"image/jpeg"},body:b});if(!r.ok)throw new Error("upload")}
+  return {src:`/img/${id}.jpg`,name:f.name.replace(/\.[^.]+$/,"")};
+}
+async function uploadMany(files){
+  const out=[];let n=0;
+  for(const f of files){toast(`Uploading ${++n} of ${files.length}…`);try{out.push(await uploadFile(f))}catch(e){console.warn(f.name,e);toast("Could not upload "+f.name)}}
+  if(out.length)toast("Uploaded ✓");return out;
+}
+
+/* reusable photo grid: obj.photos (and obj.cover) are edited, persist() saves */
+function manager(host,obj,persist,opt={}){
+  const L=()=>arr(obj.photos);
+  const render=()=>{
+    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy">${opt.objects&&e.name?`<b>${esc(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as cover">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple hidden></label>`;
+    host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;obj.photos=L().concat(opt.objects?added:added.map(a=>a.src));await persist();render()};
+    host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;const [e]=L().splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover="";await delImg(srcOf(e));await persist();render()});
+    host.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{obj.cover=srcOf(L()[+b.dataset.c]);await persist();render()});
+  };
+  render();return {render};
+}
+
+/* load everything */
+async function load(){
+  [S.site,S.events,S.av]=await Promise.all([pub("/api/data/site.json"),pub("/api/data/events.json"),pub("/api/data/availability.json")]);
+  S.bk=new Set(S.av.booked||[]);S.off=new Set(S.av.unavailable||[]);
+  const b=await api("bookings");S.book=b.ok?await b.json():{};
+  drawCal();drawSite();drawEvents();loadGalleries();
+}
+
+/* calendar */
+let Y=new Date().getFullYear(),M=new Date().getMonth();
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"],DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+const T0=new Date(),today=key(T0.getFullYear(),T0.getMonth(),T0.getDate());
+const long=k=>new Date(k+"T00:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const stOf=k=>S.bk.has(k)?"bk":S.off.has(k)?"un":"av",STN={bk:"booked",un:"unavailable",av:"available"};
+let SEL=today,dirty=false;
+function drawCal(){
+  $("#cm").textContent=MN[M]+" "+Y;
+  let h=DN.map(n=>`<div class="dn">${n}</div>`).join("");
+  const first=new Date(Y,M,1).getDay(),n=new Date(Y,M+1,0).getDate();
+  for(let i=0;i<first;i++)h+="<div></div>";
+  for(let d=1;d<=n;d++){
+    const k=key(Y,M,d),st=stOf(k),has=!!S.book[k];
+    h+=`<button class="d ${st}${k<today?" past":""}${has?" has":""}${k===SEL?" sel":""}" data-k="${k}" aria-pressed="${k===SEL}" aria-label="${long(k)}, ${STN[st]}${has?", has booking details":""}">${d}</button>`;
+  }
+  $("#cdays").innerHTML=h;
+  $$("#cdays button").forEach(b=>b.onclick=()=>pick(b.dataset.k));
+  drawView();
+}
+/* green date: popup. Red or gray date: shown beside the calendar (below it on a phone). */
+function pick(k){
+  SEL=k;drawCal();
+  if(stOf(k)==="av"&&!S.book[k]&&k>=today)return openForm();
+  $(`#cdays [data-k="${k}"]`)?.focus({preventScroll:true});
+  if(innerWidth<860)$("#bkv").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+/* one save at a time, always on top of the newest stored calendar, so quick taps or a second device do not undo each other */
+let Q=Promise.resolve();
+const setDays=ch=>Q=Q.catch(()=>{}).then(async()=>{
+  try{
+    const a=await pub("/api/data/availability.json");if(!Array.isArray(a.booked))throw new Error("read");
+    const bk=new Set(a.booked),off=new Set(a.unavailable||[]);
+    for(const [k,st] of Object.entries(ch)){bk.delete(k);off.delete(k);if(st==="bk")bk.add(k);if(st==="un")off.add(k)}
+    await put("data/availability",{booked:[...bk].sort(),unavailable:[...off].sort()});S.bk=bk;S.off=off;
+  }catch(e){toast("Could not save the calendar. Please try again.");throw e}finally{drawCal()}
+});
+
+
+/* booking details (private) */
+const F=$("#bkf"),BM=$("#bkm");
+const clock=t=>new Date("2000-01-01T"+t).toLocaleTimeString("en-GB",{hour:"numeric",minute:"2-digit",hour12:true});
+const SHOW=[["time","Start time",clock],["venue","Venue"],["hours","Hours"],["price","Price",v=>"RM "+v],["pictures","Pictures"],["client","Client"],["phone","Phone"],["style","Photo style"],["notes","Notes"]];
+function drawView(){
+  const b=S.book[SEL],st=stOf(SEL),color={bk:"--red",un:"--gray",av:"--ok"}[st],btn=(id,t,c="")=>`<button class="btn ${c}" id="${id}">${t}</button>`;
+  $("#bkv").innerHTML=`<h3>${b?esc(b.title):long(SEL)}</h3>${b?`<p class="muted" style="margin:4px 0 0">${long(SEL)}</p>`:""}<p class="badge"><b style="background:var(${color})"></b>${{bk:"Booked",un:"Unavailable",av:"Available"}[st]}</p>`+
+    (b?`<dl class="dl">${SHOW.filter(f=>b[f[0]]).map(([n,t,f])=>`<div><dt>${t}</dt><dd>${esc(f?f(b[n]):b[n])}</dd></div>`).join("")}</dl>`:`<p class="muted" style="margin:10px 0 0">${{bk:"This date is booked, but it has no details yet.",un:"Clients cannot ask for this date.",av:"No booking on this date."}[st]}</p>`)+
+    `<div class="row">${b?btn("vedit","Edit")+btn("vcancel","Cancel booking","ghost"):st==="bk"?btn("vedit","Add details")+btn("vcancel","Cancel booking","ghost"):st==="un"?btn("vopen","Make available"):btn("vedit","Add booking")}</div>`;
+  const on=(id,f)=>{const x=$("#"+id);if(x)x.onclick=f};
+  on("vedit",openForm);on("vcancel",cancelBk);on("vopen",()=>setDays({[SEL]:"av"}).catch(()=>{}));
+}
+function openForm(){
+  const b=S.book[SEL]||{};F.reset();dirty=false;
+  for(const i of F.querySelectorAll("[name]"))i.value=i.name==="date"?SEL:b[i.name]||"";
+  $("#bkt").textContent=(S.book[SEL]?"Edit booking: ":"Add booking: ")+long(SEL);
+  $("#offrow").classList.toggle("hidden",stOf(SEL)!=="av"||!!S.book[SEL]);
+  BM.classList.remove("hidden");const x=BM.firstElementChild;x.scrollTop=0;x.focus();
+}
+function closeForm(force){
+  if(force!==true&&dirty&&!confirm("These booking details are not saved. Close anyway?"))return;
+  dirty=false;BM.classList.add("hidden");$(`#cdays [data-k="${SEL}"]`)?.focus({preventScroll:true});
+}
+$("#bkno").onclick=closeForm;BM.onclick=e=>{if(e.target===BM)closeForm()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!BM.classList.contains("hidden"))closeForm()});
+$("#mkoff").onclick=()=>{
+  if(dirty&&!confirm("Make this date unavailable without saving what you typed?"))return;
+  closeForm(true);setDays({[SEL]:"un"}).catch(()=>{});
+};
+F.oninput=()=>dirty=true;
+addEventListener("beforeunload",e=>{if(dirty)e.preventDefault()});
+const reBook=async()=>{const r=await api("bookings");if(r.ok)S.book=await r.json()};
+F.onsubmit=async e=>{
+  e.preventDefault();
+  const b=Object.fromEntries(new FormData(F)),day=b.date,old=S.book[SEL]?SEL:"";
+  if(!b.title.trim())return toast("Enter a title");if(!day)return toast("Choose a date");
+  $("#bksave").disabled=true;
+  try{
+    const r=await api(`booking/${day}${old?"?from="+old:""}`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+    if(!r.ok){const d=await r.json().catch(()=>({}));await reBook();drawCal();return toast(d.error||"Could not save the booking")}
+    await reBook();SEL=day;[Y,M]=[+day.slice(0,4),+day.slice(5,7)-1];closeForm(true);drawCal();
+    await setDays(old&&old!==day?{[old]:"av",[day]:"bk"}:{[day]:"bk"});toast("Booking saved ✓");
+  }catch(x){if(dirty)toast("Could not save. Check your internet and try again.")}
+  finally{$("#bksave").disabled=false}
+};
+async function cancelBk(){
+  const day=SEL,has=!!S.book[day];if(!confirm(`Cancel the booking on ${long(day)}? ${has?"Its details are deleted for good and the":"The"} date becomes available again.`))return;
+  try{if(has){const r=await api("booking/"+day,{method:"DELETE"});if(!r.ok)throw 0;await reBook()}await setDays({[day]:"av"});toast("Booking cancelled ✓")}catch(x){drawCal();toast("Could not cancel the booking. Please try again.")}
+};
+$("#cprev").onclick=()=>{M--;if(M<0){M=11;Y--}drawCal()};$("#cnext").onclick=()=>{M++;if(M>11){M=0;Y++}drawCal()};
+
+/* site photos */
+function drawSite(){
+  const hero=()=>$("#heroimg").innerHTML=S.site.heroImage?`<img src="${esc(S.site.heroImage)}" alt="">`:'<div class="ph" style="--h:150"></div>';
+  hero();
+  $("#herofile").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));if(!a)return;const old=S.site.heroImage;S.site.heroImage=a.src;await put("data/site",S.site);await delImg(old);hero()};
+  drawSections();drawCats();
+}
+/* if saving fails, go back to what is really stored */
+const saveSite=()=>put("data/site",S.site).catch(async e=>{S.site=await pub("/api/data/site.json");drawSections();drawCats();throw e});
+const SECS=[["portfolio","Portfolio"],["events","Recent events"],["how","How it works"],["book","Availability calendar"],["faq","FAQ"]];
+function drawSections(){
+  const off=new Set(S.site.hidden||[]);
+  $("#secs").innerHTML=SECS.map(([id,n])=>`<label class="sw">${n}<input type="checkbox" role="switch" data-sec="${id}" ${off.has(id)?"":"checked"}></label>`).join("");
+  $$("#secs input").forEach(b=>b.onchange=()=>{b.checked?off.delete(b.dataset.sec):off.add(b.dataset.sec);S.site.hidden=[...off];saveSite()});
+}
+/* a free web address for a section name, ignoring the section itself */
+const catSlug=(title,me)=>{const base=slugify(title);let s=base,n=2;while(S.site.categories.some(x=>x!==me&&x.slug===s))s=base+"-"+n++;return s};
+function drawCats(open){
+  const C=S.site.categories;
+  $("#cats").innerHTML=C.map((c,i)=>`<details ${c===open?"open":""}><summary>${esc(c.title)} <small>· ${arr(c.photos).length} photos</small></summary><div><div class="tools"><input type="text" maxlength="40" value="${esc(c.title)}" aria-label="Section name" data-name="${i}"><button class="btn" data-save="${i}">Save name</button><button class="btn ghost mv" data-up="${i}" aria-label="Move ${esc(c.title)} up" ${i?"":"disabled"}>↑</button><button class="btn ghost mv" data-down="${i}" aria-label="Move ${esc(c.title)} down" ${i<C.length-1?"":"disabled"}>↓</button></div><div data-i="${i}"></div><button class="btn ghost" style="margin-top:12px" data-remove="${i}">Remove this section</button></div></details>`).join("")||'<p class="muted">No photo sections. The Portfolio part is hidden until you add one.</p>';
+  $$("#cats [data-i]").forEach(h=>manager(h,C[+h.dataset.i],saveSite,{cover:true}));
+  const on=(k,f)=>$$(`#cats [data-${k}]`).forEach(b=>b.onclick=()=>f(+b.dataset[k]));
+  on("save",async i=>{
+    const c=C[i],t=$(`#cats [data-name="${i}"]`).value.trim();if(!t)return toast("Enter a section name");
+    const s=catSlug(t,c);if(s!==c.slug){c.was=[...new Set([...(c.was||[]),c.slug])].filter(x=>x!==s);c.slug=s}
+    c.title=t;await saveSite();drawCats(c)});
+  const move=async(i,d)=>{const c=C[i];C.splice(i,1);C.splice(i+d,0,c);await saveSite();drawCats(c)};
+  on("up",i=>move(i,-1));on("down",i=>move(i,1));
+  on("remove",async i=>{
+    const c=C[i],ph=arr(c.photos);if(!confirm(`Remove "${c.title}"${ph.length?` and delete its ${ph.length} photo${ph.length>1?"s":""}`:""}? This cannot be undone.`))return;
+    C.splice(i,1);await saveSite();for(const p of ph)await delImg(srcOf(p));drawCats()});
+}
+$("#cadd").onclick=async()=>{
+  const t=$("#ctitle").value.trim();if(!t)return toast("Enter a section name");
+  const c={slug:catSlug(t),title:t,hue:Math.floor(Math.random()*360),cover:"",photos:[]};
+  S.site.categories.push(c);await saveSite();$("#ctitle").value="";drawCats(c);
+};
+
+/* events */
+const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";
+function drawEvents(){
+  $("#edate").value=$("#edate").value||new Date().toISOString().slice(0,10);
+  $("#elist").innerHTML=S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<details><summary>${esc(e.title)} <small>· ${esc(e.date)} · ${arr(e.photos).length} photos</small></summary><div data-s="${esc(e.slug)}"></div></details>`).join("")||'<p class="muted">No events yet.</p>';
+  $$("#elist [data-s]").forEach(h=>{
+    const ev=S.events.find(x=>x.slug===h.dataset.s);
+    const box=document.createElement("div");h.appendChild(box); /* own box, so redrawing photos keeps the delete button */
+    manager(box,ev,()=>put("data/events",S.events),{cover:true});
+    const del=document.createElement("button");del.className="btn ghost";del.style.marginTop="12px";del.textContent="Delete this event";
+    del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;for(const p of arr(ev.photos))await delImg(srcOf(p));S.events=S.events.filter(x=>x!==ev);await put("data/events",S.events);drawEvents()};
+    h.appendChild(del);
+  });
+}
+$("#eadd").onclick=async()=>{
+  const title=$("#etitle").value.trim();if(!title)return toast("Enter an event title");
+  let slug=slugify(title),n=2;while(S.events.some(x=>x.slug===slug))slug=slugify(title)+"-"+n++;
+  S.events.push({slug,title,date:$("#edate").value,location:$("#eloc").value.trim(),hue:Math.floor(Math.random()*360),cover:"",photos:[]});
+  await put("data/events",S.events);$("#etitle").value="";$("#eloc").value="";drawEvents();
+};
+
+/* client galleries */
+async function loadGalleries(){
+  const list=await(await api("galleries")).json();
+  $("#glist").innerHTML=list.map(g=>`<details data-id="${g.id}"><summary>${esc(g.title)} <small>· ${g.count} photos</small></summary><div></div></details>`).join("")||'<p class="muted">No galleries yet.</p>';
+  $$("#glist details").forEach(d=>d.addEventListener("toggle",()=>{if(d.open&&!d.dataset.l){d.dataset.l=1;openGallery(d)}}));
+}
+async function openGallery(d){
+  const id=d.dataset.id,g=await pub("/api/gallery/"+id),host=d.querySelector("div"),url=location.origin+"/client-gallery/"+id;
+  host.innerHTML=`<div class="copy"><input type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><div data-m></div>
+  <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as "Anyone with the link". Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step "Google Drive import".</p>`}</div>
+  <button class="btn ghost" data-del>Delete this gallery</button>`;
+  host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent="Copied ✓"}catch(x){host.querySelector("input").select()}};
+  const mgr=manager(host.querySelector("[data-m]"),g,()=>put("gallery/"+id,g),{objects:true});
+  const imp=host.querySelector("[data-imp]");
+  if(imp)imp.onclick=()=>importDrive(g,id,host.querySelector("[data-drive]").value.trim(),mgr);
+  host.querySelector("[data-del]").onclick=async()=>{if(!confirm("Delete this gallery and all its photos?"))return;await api("gallery/"+id,{method:"DELETE"});toast("Deleted ✓");loadGalleries()};
+}
+async function importDrive(g,id,url,mgr){
+  if(!url)return toast("Paste a Drive folder link first");
+  toast("Reading the folder…");
+  const r=await api("drive-list",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})}),d=await r.json();
+  if(!r.ok)return toast(d.error||"Could not read the folder");
+  if(!d.files.length)return toast("No photos found in that folder");
+  g.photos=arr(g.photos);let n=0;
+  for(const f of d.files){
+    toast(`Importing ${++n} of ${d.files.length}…`);
+    try{const res=await api("drive-file?id="+f.id);if(!res.ok)throw new Error("download");g.photos.push(await uploadFile(new File([await res.blob()],f.name)))}catch(e){console.warn("skipped",f.name,e)}
+    if(n%10===0)await put("gallery/"+id,g);
+  }
+  await put("gallery/"+id,g);mgr.render();toast("Import finished ✓");
+}
+$("#gadd").onclick=async()=>{
+  const title=$("#gtitle").value.trim();if(!title)return toast("Enter a gallery title");
+  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
+  await put("gallery/"+id,{title,photos:[]});$("#gtitle").value="";loadGalleries();
+};
+
+init();

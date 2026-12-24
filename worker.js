@@ -3,16 +3,45 @@
 const enc = new TextEncoder();
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...h } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+/* browser safety rules, same as the _headers file (that file only covers plain files) */
+const SAFE = {
+  "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  "Strict-Transport-Security": "max-age=31536000",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+const safe = r => { const x = new Response(r.body, r); for (const k in SAFE) x.headers.set(k, SAFE[k]); return x; };
+/* one visitor = one IPv4 address, or one IPv6 home network */
+const who = req => { const ip = req.headers.get("CF-Connecting-IP") || "local"; return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip; };
+const tooMany = async (limit, req) => !!limit && !(await limit.limit({ key: who(req) })).success;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const same = (a, b) => { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
 async function sign(env, s) {
   const k = await crypto.subtle.importKey("raw", enc.encode("k:" + env.ADMIN_PASSWORD), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", k, enc.encode(s)));
 }
+/* logins: the browser holds a random code, storage holds only its fingerprint, so logging out really ends it.
+   Changing ADMIN_PASSWORD ends every login. */
+const COOKIE = "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=";
+async function sessionKey(req) {
+  const m = (req.headers.get("Cookie") || "").match(/(?:^|; )__Host-adm=([a-f0-9]{64})(?:;|$)/);
+  return m && "private/sessions/" + hex(await crypto.subtle.digest("SHA-256", enc.encode(m[1])));
+}
 async function authed(req, env) {
   if (!env.ADMIN_PASSWORD) return false;
-  const m = (req.headers.get("Cookie") || "").match(/(?:^|; )adm=(\d+)\.([a-f0-9]+)/);
-  return !!m && +m[1] > Date.now() && same(await sign(env, "s:" + m[1]), m[2]);
+  const key = await sessionKey(req), o = key && await env.BUCKET.get(key);
+  if (!o) return false;
+  const s = await o.json();
+  return s.exp > Date.now() && same(String(s.pw), await sign(env, "session"));
+}
+async function newSession(env) {
+  const old = await env.BUCKET.list({ prefix: "private/sessions/" }), gone = old.objects.filter(o => +o.uploaded < Date.now() - 7 * 864e5).map(o => o.key);
+  if (gone.length) await env.BUCKET.delete(gone);
+  const code = hex(crypto.getRandomValues(new Uint8Array(32)));
+  await env.BUCKET.put("private/sessions/" + hex(await crypto.subtle.digest("SHA-256", enc.encode(code))), JSON.stringify({ exp: Date.now() + 7 * 864e5, pw: await sign(env, "session") }));
+  return code;
 }
 async function stored(env, req, key, fallback) {
   const o = await env.BUCKET.get(key);
@@ -23,6 +52,27 @@ async function stored(env, req, key, fallback) {
 }
 const BOOKING = ["title", "time", "hours", "venue", "price", "pictures", "client", "phone", "style", "notes"];
 const bookings = async env => { const o = await env.BUCKET.get("private/bookings.json"); return o ? await o.json() : {}; };
+/* change the bookings without losing another change made at the same moment: only save if nobody saved in between, else retry */
+async function changeBookings(env, change) {
+  for (let i = 0; i < 12; i++) {
+    const o = await env.BUCKET.get("private/bookings.json"), all = o ? await o.json() : {}, err = change(all);
+    if (err) return err;
+    if (await env.BUCKET.put("private/bookings.json", JSON.stringify(all), { httpMetadata: { contentType: "application/json" }, onlyIf: o ? { etagMatches: o.etag } : { etagDoesNotMatch: "*" } })) return null;
+    await sleep(40 + Math.random() * 160);
+  }
+  return J({ error: "Busy, please try again" }, 503);
+}
+/* saved data must have the right shape, so a bad save cannot break the site or smuggle anything in */
+const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
+const isImg = s => s === "" || (typeof s === "string" && /^\/img\/[a-z0-9]{8,32}\.jpg$/.test(s));
+const isPhotos = p => typeof p === "number" || (Array.isArray(p) && p.every(x => isObj(x) ? isImg(x.src) && typeof (x.name ?? "") === "string" : isImg(x)));
+const isItem = c => isObj(c) && typeof c.title === "string" && /^[a-z0-9-]+$/.test(c.slug) && isImg(c.cover || "") && isPhotos(c.photos ?? []);
+const isDays = a => Array.isArray(a) && a.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+const VALID = {
+  site: d => isObj(d) && [d.name, d.tagline].every(s => typeof s === "string") && /^60\d{7,11}$/.test(d.whatsapp) && /^https:\/\//.test(d.instagram) && isImg(d.heroImage || "") && Array.isArray(d.categories) && d.categories.every(isItem),
+  events: d => Array.isArray(d) && d.every(e => isItem(e) && typeof e.date === "string"),
+  availability: d => isObj(d) && isDays(d.booked) && isDays(d.unavailable || [])
+};
 const delImg = async (env, src) => {
   const m = /^\/img\/([a-z0-9]{8,32})\.jpg$/.exec(src || "");
   if (m) await env.BUCKET.delete([`img/${m[1]}.jpg`, `img/${m[1]}_t.jpg`]);
@@ -31,51 +81,63 @@ const delImg = async (env, src) => {
 async function api(req, env, u, p) {
   const m = req.method;
   if (p === "/api/login" && m === "POST") {
+    if (await tooMany(env.LOGIN_LIMIT, req)) { console.warn("login blocked: too many tries"); return J({ error: "Too many tries" }, 429, { "Retry-After": "60" }); }
+    if (!(+req.headers.get("Content-Length") <= 2000)) return J({ error: "too large" }, 413);
     let pw = ""; try { pw = String((await req.json()).password || ""); } catch (e) {}
     if (env.ADMIN_PASSWORD && same(await sign(env, "p:" + pw), await sign(env, "p:" + env.ADMIN_PASSWORD))) {
-      const exp = Date.now() + 7 * 864e5;
-      return J({ ok: true }, 200, { "Set-Cookie": `adm=${exp}.${await sign(env, "s:" + exp)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800` });
+      console.log("login ok");
+      return J({ ok: true }, 200, { "Set-Cookie": "__Host-adm=" + await newSession(env) + COOKIE + "604800" });
     }
+    console.warn("login failed: wrong password");
     await sleep(800);
     return J({ error: "Wrong password" }, 401);
   }
   let x;
   if ((x = p.match(/^\/api\/data\/(site|events|availability)\.json$/)) && m === "GET") return stored(env, req, `data/${x[1]}.json`, `/data/${x[1]}.json`);
-  if ((x = p.match(/^\/api\/gallery\/([a-z0-9]{4,20})$/)) && m === "GET") return stored(env, req, `galleries/${x[1]}.json`, `/data/galleries/${x[1]}.json`);
+  if ((x = p.match(/^\/api\/gallery\/([a-z0-9]{4,20})$/)) && m === "GET") {
+    if (await tooMany(env.GALLERY_LIMIT, req)) return J({ error: "Too many tries" }, 429, { "Retry-After": "60" });
+    return stored(env, req, `galleries/${x[1]}.json`, `/data/galleries/${x[1]}.json`);
+  }
   if (!p.startsWith("/api/admin/")) return J({ error: "not found" }, 404);
 
   if (!(await authed(req, env))) return J({ error: "unauthorized" }, 401);
   if (m !== "GET" && req.headers.get("X-Admin") !== "1") return J({ error: "bad request" }, 400);
 
   if (p === "/api/admin/status") return J({ ok: true, drive: !!env.GOOGLE_API_KEY });
-  if (p === "/api/admin/logout" && m === "POST") return J({ ok: true }, 200, { "Set-Cookie": "adm=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0" });
+  if (p === "/api/admin/logout" && m === "POST") {
+    await env.BUCKET.delete(await sessionKey(req));
+    return J({ ok: true }, 200, { "Set-Cookie": "__Host-adm=" + COOKIE + "0" });
+  }
 
   if ((x = p.match(/^\/api\/admin\/data\/(site|events|availability)$/)) && m === "PUT") {
     const t = await req.text(); if (t.length > 3e5) return J({ error: "too large" }, 413);
-    try { JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
+    let d; try { d = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
+    if (!VALID[x[1]](d)) return J({ error: "bad data" }, 400);
     await env.BUCKET.put(`data/${x[1]}.json`, t, { httpMetadata: { contentType: "application/json" } });
     return J({ ok: true });
   }
   /* booking details: private, only ever sent to the logged-in admin page. One booking per date. */
   if (p === "/api/admin/bookings" && m === "GET") return J(await bookings(env));
   if ((x = p.match(/^\/api\/admin\/booking\/(\d{4}-\d{2}-\d{2})$/)) && (m === "PUT" || m === "DELETE")) {
-    const day = x[1], all = await bookings(env);
+    const day = x[1]; let err;
     if (m === "PUT") {
       const t = await req.text(); if (t.length > 2e4) return J({ error: "Too much text" }, 413);
       let b; try { b = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
       if (!b || typeof b !== "object" || !String(b.title || "").trim()) return J({ error: "Enter a title" }, 400);
       const from = u.searchParams.get("from");
-      if (all[day] && from !== day) return J({ error: "That date already has a booking" }, 409);
-      if (from) delete all[from];
-      all[day] = Object.fromEntries(BOOKING.map(k => [k, String(b[k] ?? "").trim().slice(0, 3000)]));
-    } else delete all[day];
-    await env.BUCKET.put("private/bookings.json", JSON.stringify(all), { httpMetadata: { contentType: "application/json" } });
-    return J({ ok: true });
+      err = await changeBookings(env, all => {
+        if (all[day] && from !== day) return J({ error: "That date already has a booking" }, 409);
+        if (from) delete all[from];
+        all[day] = Object.fromEntries(BOOKING.map(k => [k, String(b[k] ?? "").trim().slice(0, 3000)]));
+      });
+    } else err = await changeBookings(env, all => { delete all[day]; });
+    return err || J({ ok: true });
   }
   if (p === "/api/admin/upload" && m === "PUT") {
     const id = u.searchParams.get("id") || "";
     if (!/^[a-z0-9]{8,32}$/.test(id)) return J({ error: "bad id" }, 400);
     const buf = await req.arrayBuffer(); if (buf.byteLength > 12e6) return J({ error: "too large" }, 413);
+    const h = new Uint8Array(buf.slice(0, 3)); if (h[0] !== 0xff || h[1] !== 0xd8 || h[2] !== 0xff) return J({ error: "not a JPEG photo" }, 415);
     await env.BUCKET.put(`img/${id}${u.searchParams.get("t") === "1" ? "_t" : ""}.jpg`, buf, { httpMetadata: { contentType: "image/jpeg" } });
     return J({ ok: true });
   }
@@ -93,7 +155,7 @@ async function api(req, env, u, p) {
     if (m === "PUT") {
       const t = await req.text(); if (t.length > 5e5) return J({ error: "too large" }, 413);
       let g; try { g = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
-      if (typeof g.title !== "string" || !Array.isArray(g.photos)) return J({ error: "bad gallery" }, 400);
+      if (!isObj(g) || typeof g.title !== "string" || !Array.isArray(g.photos) || !isPhotos(g.photos)) return J({ error: "bad gallery" }, 400);
       await env.BUCKET.put(key, t, { httpMetadata: { contentType: "application/json" } });
       return J({ ok: true });
     }
@@ -114,7 +176,7 @@ async function api(req, env, u, p) {
     const q = encodeURIComponent(`'${fid}' in parents and mimeType contains 'image/' and trashed=false`);
     let files = [], tok = "";
     do {
-      const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=200&orderBy=name&key=${env.GOOGLE_API_KEY}${tok ? "&pageToken=" + tok : ""}`);
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=200&orderBy=name${tok ? "&pageToken=" + tok : ""}`, { headers: { "X-Goog-Api-Key": env.GOOGLE_API_KEY } });
       if (!r.ok) return J({ error: "Google refused the request. Make sure the folder is shared as 'Anyone with the link'." }, 400);
       const d = await r.json(); files = files.concat(d.files || []); tok = d.nextPageToken || "";
     } while (tok && files.length < 400);
@@ -123,16 +185,24 @@ async function api(req, env, u, p) {
   if (p === "/api/admin/drive-file" && m === "GET") {
     const id = u.searchParams.get("id") || "";
     if (!env.GOOGLE_API_KEY || !/^[\w-]{10,80}$/.test(id)) return J({ error: "bad request" }, 400);
-    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${env.GOOGLE_API_KEY}`);
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, { headers: { "X-Goog-Api-Key": env.GOOGLE_API_KEY } });
     if (!r.ok) return J({ error: "download failed" }, 502);
-    return new Response(r.body, { headers: { "Content-Type": r.headers.get("content-type") || "image/jpeg", "Cache-Control": "no-store" } });
+    const type = r.headers.get("content-type") || "";
+    if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif|bmp|tiff)\b/i.test(type)) return J({ error: "not a photo" }, 415);
+    return new Response(r.body, { headers: { "Content-Type": type, "Content-Disposition": "attachment", "Cache-Control": "no-store" } });
   }
   return J({ error: "not found" }, 404);
 }
 
 export default {
   async fetch(req, env) {
-    const u = new URL(req.url), p = u.pathname;
+    const u = new URL(req.url);
+    if (u.protocol === "http:" && !["localhost", "127.0.0.1"].includes(u.hostname)) { u.protocol = "https:"; return Response.redirect(u.href, 301); }
+    return safe(await handle(req, env, u, u.pathname));
+  }
+};
+
+async function handle(req, env, u, p) {
     try {
       if (p.startsWith("/api/")) return await api(req, env, u, p);
       if (p.startsWith("/img/")) {
@@ -149,7 +219,6 @@ export default {
         if (page === "/gallery") res.headers.set("X-Robots-Tag", "noindex, nofollow");
         return res;
       }
-    } catch (e) { return J({ error: "server error" }, 500); }
+    } catch (e) { console.error("server error", p, e && e.message); return J({ error: "server error" }, 500); }
     return env.ASSETS.fetch(req);
-  }
-};
+}

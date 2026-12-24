@@ -8,12 +8,4 @@
 <body><main><div class="wrap"><a class="back" href="/#events">← Back to homepage</a><div class="cover" id="cv"></div>
 <div class="ph-head" style="padding-top:18px"><h1 id="t"></h1><p class="muted" id="m" style="margin:6px 0 0"></p><img class="cat-peek" src="/art/cat-peek.svg" alt=""></div><div class="pgrid" id="g"></div></div></main>
 <script src="/app.js"></script>
-<script>
-boot().then(async()=>{
-  const e=(await J("/api/data/events.json")).find(x=>x.slug===slug());
-  if(!e)return missing("This event was not found.");
-  document.title=e.title+" – "+SITE.name;$("#t").textContent=e.title;
-  $("#m").textContent=fmt(e.date)+(e.location?" · "+e.location:"");
-  $("#cv").innerHTML=pic(e.cover,e.hue);$("#g").innerHTML=grid(e.photos,e.hue);
-});
-</script></body></html>
+<script src="/event.js"></script></body></html>

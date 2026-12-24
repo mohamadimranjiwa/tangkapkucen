@@ -1,0 +1,36 @@
+boot().then(async()=>{
+  let g;try{g=await J(`/api/gallery/${slug()}`)}catch(e){return missing("This gallery link is not valid. Please check the link you were sent, or message me on WhatsApp.")}
+  document.title=g.title+" – "+SITE.name;$("#t").textContent=g.title;
+  const raw=list(g.photos),files=raw.map(x=>typeof x==="object"?x.src:x),names=raw.map((x,i)=>typeof x==="object"&&x.name?x.name:(x?String(x).split("/").pop().replace(/\.[^.]+$/,""):"IMG"+String(i+1).padStart(3,"0")));
+  let chosen=[],cur=0,tx=null;
+  /* remember the picks in this tab, so opening another page and coming back does not lose them */
+  const memo="picks:"+slug();try{const m=JSON.parse(sessionStorage.getItem(memo));chosen=m.chosen.filter(n=>names.includes(n));$("#cm").value=m.text}catch(e){}
+  $("#gal").innerHTML=names.map((n,i)=>`<div class="g" data-n="${esc(n)}"><button class="op" data-i="${i}" aria-label="View photo ${esc(n)}">${pic(files[i],30+i*6,"",true)}</button><span class="no">${esc(n)}</span><button class="ck" aria-pressed="false" aria-label="Select photo ${esc(n)}"></button></div>`).join("");
+  const msg=()=>`Gallery: ${g.title}\n\nSelected Photos:\n\n${chosen.join("\n")}\n\nComments:\n\n${$("#cm").value.trim()||"(none)"}`;
+  function upd(){
+    $("#cnt").textContent=chosen.length;$("#selNames").textContent=chosen.length?chosen.join(", "):"No photos selected yet";
+    chosen.length?$("#send").removeAttribute("aria-disabled"):$("#send").setAttribute("aria-disabled","true");
+    try{sessionStorage.setItem(memo,JSON.stringify({chosen,text:$("#cm").value}))}catch(e){}
+    const b=$("#lbsel"),on=chosen.includes(names[cur]);b.textContent=on?"Selected ✓ (tap to remove)":"Select this photo";b.className=on?"btn ghost":"btn";
+  }
+  $$(".g .ck").forEach(c=>c.onclick=()=>{
+    const el=c.parentNode,n=el.dataset.n,i=chosen.indexOf(n);
+    if(i>-1)chosen.splice(i,1);else chosen.push(n);
+    chosen.sort((a,b)=>names.indexOf(a)-names.indexOf(b));
+    el.classList.toggle("on",i===-1);c.setAttribute("aria-pressed",i===-1);upd();
+  });
+  $$(".g").forEach(el=>{if(chosen.includes(el.dataset.n)){el.classList.add("on");el.querySelector(".ck").setAttribute("aria-pressed","true")}});
+  $("#cm").oninput=upd;
+  $("#clear").onclick=()=>{chosen=[];$$(".g").forEach(el=>{el.classList.remove("on");el.querySelector(".ck").setAttribute("aria-pressed","false")});upd()};
+  $("#send").onclick=()=>{if(chosen.length)confirmSend(msg())};
+  /* full-screen viewer */
+  const show=i=>{cur=(i+names.length)%names.length;$("#lbimg").innerHTML=pic(files[cur],30+cur*6);$("#lbname").textContent=names[cur];upd()};
+  const closeLb=()=>$("#lb").classList.add("hidden");
+  $$(".g .op").forEach(b=>b.onclick=()=>{$("#lb").classList.remove("hidden");show(+b.dataset.i);$("#lbx").focus()});
+  $("#lbx").onclick=closeLb;$("#lbp").onclick=()=>show(cur-1);$("#lbnx").onclick=()=>show(cur+1);
+  $("#lbsel").onclick=()=>$$(".g .ck")[cur].click();
+  $("#lb").addEventListener("touchstart",e=>{tx=e.touches[0].clientX},{passive:true});
+  $("#lb").addEventListener("touchend",e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>50)show(cur+(dx<0?1:-1))});
+  document.addEventListener("keydown",e=>{if($("#lb").classList.contains("hidden"))return;if(e.key==="Escape")closeLb();if(e.key==="ArrowLeft")show(cur-1);if(e.key==="ArrowRight")show(cur+1)});
+  upd();
+});

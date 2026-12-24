@@ -7,10 +7,4 @@
 <link rel="stylesheet" href="/style.css"></head>
 <body><main><div class="wrap"><a class="back" href="/#portfolio">← Back to portfolio</a><div class="ph-head"><h1 id="t"></h1><img class="cat-peek" src="/art/cat-peek.svg" alt=""></div><div class="pgrid" id="g"></div></div></main>
 <script src="/app.js"></script>
-<script>
-boot().then(()=>{
-  const s=slug(),c=SITE.categories.find(x=>x.slug===s)||SITE.categories.find(x=>(x.was||[]).includes(s)); /* was = older names, so old links keep working */
-  if(!c)return missing("This portfolio category was not found.");
-  document.title=c.title+" – "+SITE.name;$("#t").textContent=c.title;$("#g").innerHTML=grid(c.photos,c.hue)||'<p class="muted">Photos are coming soon.</p>';
-});
-</script></body></html>
+<script src="/category.js"></script></body></html>
