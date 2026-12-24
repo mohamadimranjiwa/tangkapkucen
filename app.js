@@ -1,6 +1,6 @@
 /* Shared code for every page. Site data comes from /api/data/*.json (edited in the admin page) */
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const J=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
+const J=u=>fetch(u).then(r=>{if(!r.ok)throw Object.assign(new Error(u),{status:r.status});return r.json()});
 let SITE,lastFocus=null;
 const wa=t=>`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(t)}`;
 const fmt=d=>new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
@@ -13,9 +13,12 @@ const missing=t=>{$("main").innerHTML=`<div class="wrap"><div class="lost"><img 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a file name in two parts: if space runs out, the middle goes and the end stays */
 const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.slice(0,k))}</span><span>${esc(n.slice(k))}</span>`};
+const loadErr=()=>{document.body.className="";document.body.innerHTML=`<main><div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" alt="">This page could not load. Please check your internet connection, then try again.<br><a class="btn" href="${esc(location.pathname)}">Try again</a></div></div></main>`};
+/* while a popup is open, the page behind it cannot be reached with the keyboard */
+const hold=(el,on)=>[...document.body.children].forEach(x=>{if(x!==el)x.inert=on});
 const slug=()=>location.pathname.split("/").filter(Boolean).pop();
-function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=wa(t);$("#modal").classList.remove("hidden");$("#mgo").focus()}
-function closeM(){$("#modal").classList.add("hidden");if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=wa(t);$("#modal").classList.remove("hidden");hold($("#modal"),true);$("#mgo").focus()}
+function closeM(){if($("#modal").classList.contains("hidden"))return;$("#modal").classList.add("hidden");hold($("#modal"),false);if(lastFocus&&lastFocus.focus)lastFocus.focus()}
 /* navigation tabs: bottom of the screen on phones, top of the page on computers */
 const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const NAV=[["hero","Home",ic('<path d="M4 11l8-7 8 7v9H4z"/><path class="i" d="M9 16h6"/>')],["portfolio","Portfolio",ic('<rect x="3" y="4" width="18" height="16" rx="3"/><path class="i" d="M6 16l4-4 3 3 2-2 3 3"/><circle class="i" cx="15.5" cy="8.8" r="1"/>')],["events","Events",ic('<path d="M6 21V4h13l-3 4.5 3 4.5H6"/>')],["book","Book",ic('<path d="M8 3v3M16 3v3"/><rect x="3" y="5" width="18" height="16" rx="3"/><path class="i" d="M6.5 11h11"/>')],["contact","Contact",ic('<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path class="i" d="M9 12h6"/>')]];
@@ -29,9 +32,9 @@ function watchNav(){
   addEventListener("scroll",f,{passive:true});addEventListener("resize",f);f();
 }
 async function boot(){
-  try{SITE=await J("/api/data/site.json")}catch(e){document.body.innerHTML='<p style="padding:40px">Could not load the site data. Open the site from a web host, or run dev-server.py.</p>';throw e}
-  document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${esc(SITE.name)}</a><nav class="nav" aria-label="Main">${NAV.filter(n=>!hiddenSecs().has(n[0])).map(([id,t,i])=>`<a href="/#${id}" data-n="${id}">${i}<span>${t}</span></a>`).join("")}</nav></div></header>`);
-  document.body.classList.add("has-nav");setNav({portfolio:"portfolio",event:"events"}[location.pathname.split("/")[1]]);
+  try{SITE=await J("/api/data/site.json")}catch(e){loadErr();throw e}
+  document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${esc(SITE.name)}</a><nav class="nav" aria-label="Main">${NAV.filter(n=>!hiddenSecs().has(n[0])).map(([id,t,i])=>`<a href="/#${id}" data-n="${id}">${i}<span data-t="${t}">${t}</span></a>`).join("")}</nav></div></header>`);
+  document.body.classList.add("has-nav");document.body.classList.remove("wait");setNav({portfolio:"portfolio",event:"events"}[location.pathname.split("/")[1]]);
   document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div></div>`);
   $("#mno").onclick=closeM;$("#mgo").onclick=()=>setTimeout(closeM,300);
   $("#modal").onclick=e=>{if(e.target===$("#modal"))closeM()};

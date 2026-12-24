@@ -1,11 +1,11 @@
 boot().then(async()=>{
-  const [ev,av]=await Promise.all([J("/api/data/events.json"),J("/api/data/availability.json")]);
+  let ev,av;try{[ev,av]=await Promise.all([J("/api/data/events.json"),J("/api/data/availability.json")])}catch(e){return loadErr()}
   document.title=SITE.name+" – "+SITE.tagline;$("#nm").textContent=SITE.name;$("#yr").textContent=new Date().getFullYear();
   $("#hero").innerHTML=`<div class="shot">${pic(SITE.heroImage,150)}<div class="rip"></div></div><div class="sheet"><div class="wrap"><img class="cat-sit" src="/art/cat-camera.svg" alt=""><h1>${esc(SITE.name)}</h1><p>${esc(SITE.tagline)}</p><div class="row"><a class="btn" href="#portfolio">View portfolio</a><a class="btn ghost" href="#book">Check availability</a></div></div></div>`;
   /* sections switched off in the admin page */
   hiddenSecs().forEach(id=>{const s=document.getElementById(id);if(s)s.classList.add("hidden");$$(`#hero a[href="#${id}"]`).forEach(a=>a.classList.add("hidden"))});
   $("#cats").innerHTML=SITE.categories.map(c=>`<a class="cat" href="/portfolio/${esc(c.slug)}">${pic(c.cover||list(c.photos)[0],c.hue,"",true)}<h3>${esc(c.title)}</h3></a>`).join("");
-  $("#evs").innerHTML=ev.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).map(e=>`<a class="ev" href="/event/${esc(e.slug)}">${pic(e.cover,e.hue,"",true)}<div class="t"><h3>${esc(e.title)}</h3><p>${fmt(e.date)}</p></div></a>`).join("");
+  $("#evs").innerHTML=ev.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3).map(e=>`<a class="ev" href="/event/${esc(e.slug)}">${pic(e.cover,e.hue,"",true)}<div class="t"><h3>${esc(e.title)}</h3><p>${fmt(e.date)}</p></div></a>`).join("")||'<p class="muted">Event photos are coming soon.</p>';
   $("#waBtn").href="#";$("#waBtn").onclick=e=>{e.preventDefault();confirmSend("Hi, I would like to ask about photography.")};
   $("#igBtn").href=SITE.instagram;
   /* calendar: every day is open unless it is marked in the admin page. Clients can only ask up to AHEAD months ahead. */

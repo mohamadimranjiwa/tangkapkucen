@@ -2,8 +2,8 @@ const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* a file name in two parts: if space runs out, the middle goes and the end stays */
 const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.slice(0,k))}</span><span>${esc(n.slice(k))}</span>`};
-const S={};let TT;
-const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(TT);TT=setTimeout(()=>t.classList.add("hidden"),m.endsWith("…")?120000:2200)};
+const S={};let TT;const nPh=n=>n+(n===1?" photo":" photos");
+const toast=m=>{const t=$("#toast");clearTimeout(TT);if(!m)return t.classList.add("hidden");t.textContent=m;t.classList.remove("hidden");TT=setTimeout(()=>t.classList.add("hidden"),m.endsWith("…")?120000:2200)};
 const api=(p,o={})=>fetch("/api/admin/"+p,{...o,headers:{"X-Admin":"1",...(o.headers||{})}}).then(r=>{if(r.status===401){showLogin();throw new Error("login")}return r});
 const put=async(p,obj)=>{const r=await api(p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)});if(!r.ok){toast("Could not save");throw new Error("save")}toast("Saved ✓")};
 const pub=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
@@ -17,8 +17,8 @@ async function init(){
   try{const r=await fetch("/api/admin/status",{headers:{"X-Admin":"1"}});if(r.status!==200)return showLogin();S.drive=(await r.json()).drive;await load();$("#login").classList.add("hidden");$("#app").classList.remove("hidden")}catch(e){showLogin()}
 }
 async function login(){
-  $("#err").textContent="";
-  const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#pw").value})});
+  $("#err").textContent="";if(!$("#pw").value){$("#err").textContent="Enter your password";return $("#pw").focus()}
+  let r;try{r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#pw").value})})}catch(e){$("#err").textContent="Could not connect. Check your internet and try again.";return}
   if(r.ok){$("#pw").value="";init()}else $("#err").textContent=r.status===429?"Too many tries. Wait 10 minutes, then try again.":"Wrong password";
 }
 $("#go").onclick=login;$("#pw").onkeydown=e=>{if(e.key==="Enter")login()};
@@ -35,9 +35,9 @@ async function uploadFile(f){
   return {src:`/img/${id}.jpg`,name:f.name.replace(/\.[^.]+$/,"")};
 }
 async function uploadMany(files){
-  const out=[];let n=0;
-  for(const f of files){toast(`Uploading ${++n} of ${files.length}…`);try{out.push(await uploadFile(f))}catch(e){console.warn(f.name,e);toast("Could not upload "+f.name)}}
-  if(out.length)toast("Uploaded ✓");return out;
+  const out=[],bad=[];let n=0;
+  for(const f of files){toast(`Uploading ${++n} of ${files.length}…`);try{out.push(await uploadFile(f))}catch(e){console.warn(f.name,e);bad.push(f.name)}}
+  if(bad.length){toast("");alert(`${out.length} of ${files.length} uploaded. These did not work, so please add them again:\n\n${bad.join("\n")}`)}else if(out.length)toast("Uploaded ✓");return out;
 }
 
 /* reusable photo grid: obj.photos (and obj.cover) are edited, persist() saves */
@@ -119,11 +119,11 @@ function openForm(){
   for(const i of F.querySelectorAll("[name]"))i.value=i.name==="date"?SEL:b[i.name]||"";
   $("#bkt").textContent=(S.book[SEL]?"Edit booking: ":"Add booking: ")+long(SEL);
   $("#offrow").classList.toggle("hidden",stOf(SEL)!=="av"||!!S.book[SEL]);
-  BM.classList.remove("hidden");const x=BM.firstElementChild;x.scrollTop=0;x.focus();
+  BM.classList.remove("hidden");$("#app").inert=true;const x=BM.firstElementChild;x.scrollTop=0;x.focus();
 }
 function closeForm(force){
   if(force!==true&&dirty&&!confirm("These booking details are not saved. Close anyway?"))return;
-  dirty=false;BM.classList.add("hidden");$(`#cdays [data-k="${SEL}"]`)?.focus({preventScroll:true});
+  dirty=false;BM.classList.add("hidden");$("#app").inert=false;$(`#cdays [data-k="${SEL}"]`)?.focus({preventScroll:true});
 }
 $("#bkno").onclick=closeForm;BM.onclick=e=>{if(e.target===BM)closeForm()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!BM.classList.contains("hidden"))closeForm()});
@@ -172,7 +172,7 @@ function drawSections(){
 const catSlug=(title,me)=>{const base=slugify(title);let s=base,n=2;while(S.site.categories.some(x=>x!==me&&x.slug===s))s=base+"-"+n++;return s};
 function drawCats(open){
   const C=S.site.categories;
-  $("#cats").innerHTML=C.map((c,i)=>`<details ${c===open?"open":""}><summary>${esc(c.title)} <small>· ${arr(c.photos).length} photos</small></summary><div><div class="tools"><input type="text" maxlength="40" value="${esc(c.title)}" aria-label="Section name" data-name="${i}"><button class="btn" data-save="${i}">Save name</button><button class="btn ghost mv" data-up="${i}" aria-label="Move ${esc(c.title)} up" ${i?"":"disabled"}>↑</button><button class="btn ghost mv" data-down="${i}" aria-label="Move ${esc(c.title)} down" ${i<C.length-1?"":"disabled"}>↓</button></div><div data-i="${i}"></div><button class="btn ghost" style="margin-top:12px" data-remove="${i}">Remove this section</button></div></details>`).join("")||'<p class="muted">No photo sections. The Portfolio part is hidden until you add one.</p>';
+  $("#cats").innerHTML=C.map((c,i)=>`<details ${c===open?"open":""}><summary>${esc(c.title)} <small>· ${nPh(arr(c.photos).length)}</small></summary><div><div class="tools"><input type="text" maxlength="40" value="${esc(c.title)}" aria-label="Section name" data-name="${i}"><button class="btn" data-save="${i}">Save name</button><button class="btn ghost mv" data-up="${i}" aria-label="Move ${esc(c.title)} up" ${i?"":"disabled"}>↑</button><button class="btn ghost mv" data-down="${i}" aria-label="Move ${esc(c.title)} down" ${i<C.length-1?"":"disabled"}>↓</button></div><div data-i="${i}"></div><button class="btn ghost" style="margin-top:12px" data-remove="${i}">Remove this section</button></div></details>`).join("")||'<p class="muted">No photo sections. The Portfolio part is hidden until you add one.</p>';
   $$("#cats [data-i]").forEach(h=>manager(h,C[+h.dataset.i],saveSite,{cover:true}));
   const on=(k,f)=>$$(`#cats [data-${k}]`).forEach(b=>b.onclick=()=>f(+b.dataset[k]));
   on("save",async i=>{
@@ -195,7 +195,7 @@ $("#cadd").onclick=async()=>{
 const slugify=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"event";
 function drawEvents(){
   $("#edate").value=$("#edate").value||new Date().toISOString().slice(0,10);
-  $("#elist").innerHTML=S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<details><summary>${esc(e.title)} <small>· ${esc(e.date)} · ${arr(e.photos).length} photos</small></summary><div data-s="${esc(e.slug)}"></div></details>`).join("")||'<p class="muted">No events yet.</p>';
+  $("#elist").innerHTML=S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<details><summary>${esc(e.title)} <small>· ${esc(e.date)} · ${nPh(arr(e.photos).length)}</small></summary><div data-s="${esc(e.slug)}"></div></details>`).join("")||'<p class="muted">No events yet.</p>';
   $$("#elist [data-s]").forEach(h=>{
     const ev=S.events.find(x=>x.slug===h.dataset.s);
     const box=document.createElement("div");h.appendChild(box); /* own box, so redrawing photos keeps the delete button */
@@ -215,15 +215,15 @@ $("#eadd").onclick=async()=>{
 /* client galleries */
 async function loadGalleries(){
   const list=await(await api("galleries")).json();
-  $("#glist").innerHTML=list.map(g=>`<details data-id="${g.id}"><summary>${esc(g.title)} <small>· ${g.count} photos</small></summary><div></div></details>`).join("")||'<p class="muted">No galleries yet.</p>';
+  $("#glist").innerHTML=list.map(g=>`<details data-id="${g.id}"><summary>${esc(g.title)} <small>· ${nPh(g.count)}</small></summary><div></div></details>`).join("")||'<p class="muted">No galleries yet.</p>';
   $$("#glist details").forEach(d=>d.addEventListener("toggle",()=>{if(d.open&&!d.dataset.l){d.dataset.l=1;openGallery(d)}}));
 }
 async function openGallery(d){
   const id=d.dataset.id,g=await pub("/api/gallery/"+id),host=d.querySelector("div"),url=location.origin+"/client-gallery/"+id;
   host.innerHTML=`<div class="copy"><input class="code" type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><div data-m></div>
-  <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as "Anyone with the link". Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step "Google Drive import".</p>`}</div>
+  <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as “Anyone with the link”. Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step “Google Drive import”.</p>`}</div>
   <button class="btn ghost" data-del>Delete this gallery</button>`;
-  host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent="Copied ✓"}catch(x){host.querySelector("input").select()}};
+  host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);const b=e.target;b.textContent="Copied ✓";setTimeout(()=>b.textContent="Copy link",2000)}catch(x){host.querySelector("input").select()}};
   const mgr=manager(host.querySelector("[data-m]"),g,()=>put("gallery/"+id,g),{objects:true});
   const imp=host.querySelector("[data-imp]");
   if(imp)imp.onclick=()=>importDrive(g,id,host.querySelector("[data-drive]").value.trim(),mgr);
@@ -235,18 +235,21 @@ async function importDrive(g,id,url,mgr){
   const r=await api("drive-list",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})}),d=await r.json();
   if(!r.ok)return toast(d.error||"Could not read the folder");
   if(!d.files.length)return toast("No photos found in that folder");
-  g.photos=arr(g.photos);let n=0;
+  g.photos=arr(g.photos);let n=0;const bad=[];
   for(const f of d.files){
     toast(`Importing ${++n} of ${d.files.length}…`);
-    try{const res=await api("drive-file?id="+f.id);if(!res.ok)throw new Error("download");g.photos.push(await uploadFile(new File([await res.blob()],f.name)))}catch(e){console.warn("skipped",f.name,e)}
+    try{const res=await api("drive-file?id="+f.id);if(!res.ok)throw new Error("download");g.photos.push(await uploadFile(new File([await res.blob()],f.name)))}catch(e){console.warn("skipped",f.name,e);bad.push(f.name)}
     if(n%10===0)await put("gallery/"+id,g);
   }
-  await put("gallery/"+id,g);mgr.render();toast("Import finished ✓");
+  await put("gallery/"+id,g);mgr.render();if(bad.length){toast("");alert(`${d.files.length-bad.length} of ${d.files.length} imported. These did not work:\n\n${bad.join("\n")}`)}else toast("Import finished ✓");
 }
 $("#gadd").onclick=async()=>{
   const title=$("#gtitle").value.trim();if(!title)return toast("Enter a gallery title");
   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
   await put("gallery/"+id,{title,photos:[]});$("#gtitle").value="";loadGalleries();
 };
+
+/* Enter works like the button */
+[["#ctitle","#cadd"],["#etitle","#eadd"],["#eloc","#eadd"],["#gtitle","#gadd"]].forEach(([i,b])=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter")$(b).click()}));
 
 init();
