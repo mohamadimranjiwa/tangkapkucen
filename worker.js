@@ -36,9 +36,22 @@ async function authed(req, env) {
   const s = await o.json();
   return s.exp > Date.now() && same(String(s.pw), await sign(env, "session"));
 }
+/* exact password limit: 5 tries per visitor, then a 10 minute wait. Counted in storage before the password is checked
+   (LOGIN_LIMIT alone is only approximate). Two tries at the very same moment: only one is allowed. */
+async function countTry(env, req) {
+  const key = "private/tries/" + (await sign(env, "ip:" + who(req))).slice(0, 32), now = Date.now();
+  try {
+    const o = await env.BUCKET.get(key); let t = o ? await o.json() : null;
+    if (!t || t.until < now) t = { n: 0, until: now + 6e5 };
+    if (t.n >= 5) return null;
+    t.n++;
+    return await env.BUCKET.put(key, JSON.stringify(t), { onlyIf: o ? { etagMatches: o.etag } : { etagDoesNotMatch: "*" } }) ? key : null;
+  } catch (e) { return null; }
+}
 async function newSession(env) {
   const old = await env.BUCKET.list({ prefix: "private/sessions/" }), gone = old.objects.filter(o => +o.uploaded < Date.now() - 7 * 864e5).map(o => o.key);
-  if (gone.length) await env.BUCKET.delete(gone);
+  gone.push(...(await env.BUCKET.list({ prefix: "private/tries/", limit: 900 })).objects.filter(o => +o.uploaded < Date.now() - 6e5).map(o => o.key));
+  for (let i = 0; i < gone.length; i += 1000) await env.BUCKET.delete(gone.slice(i, i + 1000));
   const code = hex(crypto.getRandomValues(new Uint8Array(32)));
   await env.BUCKET.put("private/sessions/" + hex(await crypto.subtle.digest("SHA-256", enc.encode(code))), JSON.stringify({ exp: Date.now() + 7 * 864e5, pw: await sign(env, "session") }));
   return code;
@@ -83,9 +96,11 @@ async function api(req, env, u, p) {
   if (p === "/api/login" && m === "POST") {
     if (await tooMany(env.LOGIN_LIMIT, req)) { console.warn("login blocked: too many tries"); return J({ error: "Too many tries" }, 429, { "Retry-After": "60" }); }
     if (!(+req.headers.get("Content-Length") <= 2000)) return J({ error: "too large" }, 413);
+    const tryKey = await countTry(env, req);
+    if (!tryKey) { console.warn("login blocked: too many tries"); return J({ error: "Too many tries" }, 429, { "Retry-After": "600" }); }
     let pw = ""; try { pw = String((await req.json()).password || ""); } catch (e) {}
     if (env.ADMIN_PASSWORD && same(await sign(env, "p:" + pw), await sign(env, "p:" + env.ADMIN_PASSWORD))) {
-      console.log("login ok");
+      console.log("login ok"); await env.BUCKET.delete(tryKey);
       return J({ ok: true }, 200, { "Set-Cookie": "__Host-adm=" + await newSession(env) + COOKIE + "604800" });
     }
     console.warn("login failed: wrong password");

@@ -17,7 +17,7 @@ async function init(){
 async function login(){
   $("#err").textContent="";
   const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("#pw").value})});
-  if(r.ok){$("#pw").value="";init()}else $("#err").textContent=r.status===429?"Too many tries. Wait one minute, then try again.":"Wrong password";
+  if(r.ok){$("#pw").value="";init()}else $("#err").textContent=r.status===429?"Too many tries. Wait 10 minutes, then try again.":"Wrong password";
 }
 $("#go").onclick=login;$("#pw").onkeydown=e=>{if(e.key==="Enter")login()};
 $("#out").onclick=async()=>{await api("logout",{method:"POST"}).catch(()=>{});location.reload()};
