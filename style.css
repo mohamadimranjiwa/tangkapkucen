@@ -197,12 +197,16 @@ body:has(>.lb:not(.hidden)),body:has(>.modal:not(.hidden)){overflow:hidden}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
 /* after WhatsApp opens */
 .last{text-align:center}.last img{width:120px;display:block;margin:0 auto 14px}.last p{margin:6px 0 18px}.last .row{justify-content:center}
-/* claw swipe in the exact middle of a button, date or tab when it is pointed at, tapped or active */
+/* claw swipe in the exact middle of a button, date or tab when it is pointed at, tapped or active.
+   It is scratched in from top to bottom, the scar stays while the button is in use, then it fades */
 .btn,.calhead button,.d,.nav a,.tabs button{position:relative;isolation:isolate;--claw:var(--accent)}
-:is(.btn,.calhead button,.d,.nav a,.tabs button)::before{content:"";position:absolute;z-index:-1;inset:-15% 0;margin:auto;height:130%;aspect-ratio:1;transform:scale(.6);opacity:0;background:var(--claw);-webkit-mask:url(/art/claw.svg) center/contain no-repeat;mask:url(/art/claw.svg) center/contain no-repeat;pointer-events:none;transition:opacity .12s,transform .18s}
+:is(.btn,.calhead button,.d,.nav a,.tabs button)::before{content:"";position:absolute;z-index:-1;inset:-15% 0;margin:auto;height:130%;aspect-ratio:1;opacity:0;clip-path:inset(0 0 100% 0);background:var(--claw);-webkit-mask:url(/art/claw.svg) center/contain no-repeat;mask:url(/art/claw.svg) center/contain no-repeat;pointer-events:none;transition:opacity .15s ease,clip-path 0s .15s}
 .days .d::before{height:auto;aspect-ratio:auto;inset:4%;margin:0}
 .contact .btn,.tabs button{overflow:hidden}
-:is(.btn,.calhead button:not(:disabled),button.d,.nav a,.tabs button):active::before,.d.sel::before,.nav a[aria-current]::before,.tabs button[aria-pressed=true]::before{opacity:1;transform:none}
+:is(.btn,.calhead button:not(:disabled),button.d,.nav a,.tabs button):active::before,.d.sel::before,.nav a[aria-current]::before,.tabs button[aria-pressed=true]::before,.scar.scar::before{opacity:1;clip-path:inset(0);transition:opacity 0s,clip-path .3s cubic-bezier(.32,.72,0,1)}
+@starting-style{.d.sel::before{clip-path:inset(0 0 100% 0)}}
+/* the swipe beside a heading is scratched in once, when the heading comes into view */
+section h2::after,.contact::after{clip-path:inset(0);transition:clip-path .45s cubic-bezier(.32,.72,0,1) .1s}section h2.unscratched::after,.contact.unscratched::after{clip-path:inset(0 0 100% 0)}
 .tabs button[aria-pressed=true],.btn.peach,.lbbar .btn:not(.ghost){--claw:#fff}
 @media(max-width:759px){.nav a::before{inset:0;height:54px}}
 @media(min-width:760px){.nav a{overflow:hidden}.nav a[aria-current]{--claw:#fff}.nav a:not([aria-current]){--claw:#5A557F}}
@@ -211,7 +215,7 @@ body:has(>.lb:not(.hidden)),body:has(>.modal:not(.hidden)){overflow:hidden}
 .btn.ghost:active,.calhead button:not(:disabled):active{--claw:var(--focus);background:var(--ink);border-color:var(--ink);color:#fff}
 .btn.peach:active,.lbbar .btn:not(.ghost):active{background:#FFC399;border-color:#FFC399}
 @media(hover:hover) and (pointer:fine){
-:is(.btn,.calhead button:not(:disabled),button.d,.nav a,.tabs button):hover::before{opacity:1;transform:none}
+:is(.btn,.calhead button:not(:disabled),button.d,.nav a,.tabs button):hover::before{opacity:1;clip-path:inset(0);transition:opacity 0s,clip-path .3s cubic-bezier(.32,.72,0,1)}
 .btn:hover{background:#fff;color:var(--ink)}
 .btn.ghost:hover,.calhead button:not(:disabled):hover,.tabs button:not([aria-pressed=true]):hover{--claw:var(--focus);background:var(--ink);border-color:var(--ink);color:#fff}
 .btn.peach:hover,.lbbar .btn:not(.ghost):hover{background:#FFC399;border-color:#FFC399}
@@ -220,7 +224,7 @@ body:has(>.lb:not(.hidden)),body:has(>.modal:not(.hidden)){overflow:hidden}
 .cat:hover,.ev:hover{outline:4px solid var(--ink);outline-offset:-1px}.g:hover{outline:5px solid var(--accent);outline-offset:-1px}
 .back:hover{color:var(--focus)}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hit::before{animation:none}.fold{transition:none}:is(.btn,.calhead button,button.d,.lbx,.lbn):active,.modal.hidden .mbox{scale:none!important}#toast.hidden{translate:none}.mbox{transition:none}.cat .ph,.btn::before,.calhead button::before,.d::before,.nav a::before,.tabs button::before{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hit::before{animation:none}.fold{transition:none}:is(.btn,.calhead button,button.d,.lbx,.lbn):active,.modal.hidden .mbox{scale:none!important}#toast.hidden{translate:none}.mbox{transition:none}.cat .ph,section h2::after,.contact::after,:is(.btn,.calhead button,.d,.nav a,.tabs button)::before{transition:none!important}}
 @media(min-width:760px){
 .wrap,.bar{padding-left:24px;padding-right:24px}
 :root{--f4:42px}section{padding:76px 0}

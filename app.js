@@ -16,6 +16,14 @@ const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.s
 const loadErr=()=>{document.body.className="";document.body.innerHTML=`<main><div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" alt="">This page could not load. Please check your internet connection, then try again.<br><a class="btn" href="${esc(location.pathname)}">Try again</a></div></div></main>`};
 /* while a popup is open, the page behind it cannot be reached with the keyboard */
 const hold=(el,on)=>[...document.body.children].forEach(x=>{if(x!==el)x.inert=on});
+/* on a touch screen a tap is very short, so the scratch stays a moment longer to be seen */
+document.addEventListener("pointerdown",e=>{const b=e.pointerType==="touch"&&e.target.closest(".btn,.calhead button:not(:disabled),button.d,.nav a,.tabs button");if(!b)return;b.classList.add("scar");setTimeout(()=>b.classList.remove("scar"),700)});
+/* headings further down the page get their swipe when they are reached */
+function scratchIn(){
+  if(!("IntersectionObserver" in window))return;
+  const io=new IntersectionObserver(l=>l.forEach(x=>{if(x.isIntersecting){x.target.classList.remove("unscratched");io.unobserve(x.target)}}),{rootMargin:"0px 0px -15% 0px"});
+  $$("section h2,.contact").forEach(h=>{if(h.getBoundingClientRect().top>innerHeight){h.classList.add("unscratched");io.observe(h)}});
+}
 const slug=()=>location.pathname.split("/").filter(Boolean).pop();
 function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=$("#magain").href=wa(t);$("#m1").classList.remove("hidden");$("#m2").classList.add("hidden");$("#modal").classList.remove("hidden");hold($("#modal"),true);$("#mgo").focus()}
 function closeM(){if($("#modal").classList.contains("hidden"))return;$("#modal").classList.add("hidden");hold($("#modal"),false);if(lastFocus&&lastFocus.focus)lastFocus.focus()}

@@ -11,6 +11,9 @@ const delImg=s=>s&&s.startsWith("/img/")?api("img?src="+encodeURIComponent(s),{m
 const srcOf=e=>typeof e==="object"?e.src:e,th=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
 const arr=x=>Array.isArray(x)?x:[];
 
+/* on a touch screen a tap is very short, so the scratch stays a moment longer to be seen */
+document.addEventListener("pointerdown",e=>{const b=e.pointerType==="touch"&&e.target.closest(".btn,.calhead button:not(:disabled),button.d,.nav a,.tabs button");if(!b)return;b.classList.add("scar");setTimeout(()=>b.classList.remove("scar"),700)});
+
 /* login */
 function showLogin(){$("#app").classList.add("hidden");$("#login").classList.remove("hidden")}
 async function init(){

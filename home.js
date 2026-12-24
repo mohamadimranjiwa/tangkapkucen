@@ -32,7 +32,7 @@ boot().then(async()=>{
   }
   $("#prev").onclick=()=>{M--;if(M<0){M=11;Y--}draw()};
   $("#next").onclick=()=>{M++;if(M>11){M=0;Y++}draw()};
-  draw();watchNav();
+  draw();watchNav();scratchIn();
   /* links like /#book: the page has only now got its full height, so go to the section again */
   const to=location.hash.length>1&&document.getElementById(location.hash.slice(1));if(to)to.scrollIntoView({behavior:"instant"});
 });
