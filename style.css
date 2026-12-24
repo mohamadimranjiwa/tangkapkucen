@@ -147,7 +147,7 @@ footer{background:var(--ink);padding:12px 0 32px;font-size:var(--f1)}
 .lb{position:fixed;inset:0;z-index:90;background:var(--ink);color:#fff;display:flex;flex-direction:column}
 .lbimg{touch-action:pinch-zoom;flex:1;display:flex;align-items:center;justify-content:center;padding:68px 12px 8px;min-height:0}
 .lbimg div.ph{width:100%;max-width:960px;aspect-ratio:3/2;max-height:100%;border-radius:var(--r)}
-.lbimg img.ph{object-fit:contain;background:none}
+.lbimg{position:relative;container-type:size}.lbimg img.ph{width:min(100cqw,100cqh*var(--a,1.5));height:auto;object-fit:contain;background:none}
 .lbbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px 22px}
 .lbbar strong{font-weight:800;min-width:0;display:flex}
 .lbbar .btn{background:var(--accent);border-color:var(--accent);color:var(--ink);flex:none}
@@ -174,6 +174,29 @@ body:has(>.lb:not(.hidden)),body:has(>.modal:not(.hidden)){overflow:hidden}
 .mbox{transition:scale .2s cubic-bezier(.32,.72,0,1)}
 :is(.modal,.lb,#toast).hidden{opacity:0;pointer-events:none;transition-duration:.15s}.modal.hidden .mbox{scale:.97}#toast.hidden{translate:0 8px}
 @starting-style{.modal,.lb,#toast{opacity:0}.modal .mbox{scale:.97}#toast{translate:0 8px}}
+/* gallery on phones: a slim bar until the person continues */
+.fold{display:grid}.fold>div{min-width:0;min-height:0}
+#more{padding:10px 18px}.g{scroll-margin:90px 0 250px}
+@media(min-width:760px){#more{display:none}}
+@media(max-width:759px){
+.tray .top{flex-wrap:wrap;align-items:center;min-height:47px}.tray .sel{flex:1;text-align:right}
+.tray.some .top{justify-content:space-between}.tray.some .sel{order:3;flex:0 0 100%;text-align:left}.tray.some:not(.open) .sel{display:none}
+.fold{grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .25s cubic-bezier(.77,0,.175,1),visibility .25s}.fold>div{overflow:hidden}
+.tray.open .fold{grid-template-rows:1fr;visibility:visible}
+.tray{padding-bottom:calc(var(--nav) + 6px + env(safe-area-inset-bottom,0px))}
+}
+/* a picked photo gets one swipe of the claw */
+.hit::before{content:"";position:absolute;z-index:3;inset:0;margin:auto;height:92%;aspect-ratio:1;max-width:100%;background:var(--accent);-webkit-mask:url(/art/claw.svg) center/contain no-repeat;mask:url(/art/claw.svg) center/contain no-repeat;pointer-events:none;opacity:0;animation:slash .45s cubic-bezier(.32,.72,0,1)}
+.lbimg.hit::before{height:50%}
+@keyframes slash{0%{opacity:1;clip-path:inset(0 0 100% 0)}45%{opacity:1;clip-path:inset(0)}100%{opacity:0;clip-path:inset(0)}}
+.g .ck::before{transition:background-color .15s ease,border-color .15s ease}
+/* photo growing into the viewer */
+.vt .lb{transition:none}::view-transition{pointer-events:none}
+::view-transition-group(photo){animation-duration:.35s;animation-timing-function:cubic-bezier(.77,0,.175,1);z-index:1}
+::view-transition-old(photo),::view-transition-new(photo){height:100%;width:100%;object-fit:cover;overflow:clip}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
+/* after WhatsApp opens */
+.last{text-align:center}.last img{width:120px;display:block;margin:0 auto 14px}.last p{margin:6px 0 18px}.last .row{justify-content:center}
 /* claw swipe in the exact middle of a button, date or tab when it is pointed at, tapped or active */
 .btn,.calhead button,.d,.nav a,.tabs button{position:relative;isolation:isolate;--claw:var(--accent)}
 :is(.btn,.calhead button,.d,.nav a,.tabs button)::before{content:"";position:absolute;z-index:-1;inset:-15% 0;margin:auto;height:130%;aspect-ratio:1;transform:scale(.6);opacity:0;background:var(--claw);-webkit-mask:url(/art/claw.svg) center/contain no-repeat;mask:url(/art/claw.svg) center/contain no-repeat;pointer-events:none;transition:opacity .12s,transform .18s}
@@ -197,7 +220,7 @@ body:has(>.lb:not(.hidden)),body:has(>.modal:not(.hidden)){overflow:hidden}
 .cat:hover,.ev:hover{outline:4px solid var(--ink);outline-offset:-1px}.g:hover{outline:5px solid var(--accent);outline-offset:-1px}
 .back:hover{color:var(--focus)}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}:is(.btn,.calhead button,button.d,.lbx,.lbn):active,.modal.hidden .mbox{scale:none!important}#toast.hidden{translate:none}.mbox{transition:none}.cat .ph,.btn::before,.calhead button::before,.d::before,.nav a::before,.tabs button::before{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hit::before{animation:none}.fold{transition:none}:is(.btn,.calhead button,button.d,.lbx,.lbn):active,.modal.hidden .mbox{scale:none!important}#toast.hidden{translate:none}.mbox{transition:none}.cat .ph,.btn::before,.calhead button::before,.d::before,.nav a::before,.tabs button::before{transition:none}}
 @media(min-width:760px){
 .wrap,.bar{padding-left:24px;padding-right:24px}
 :root{--f4:42px}section{padding:76px 0}

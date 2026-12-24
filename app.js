@@ -17,7 +17,7 @@ const loadErr=()=>{document.body.className="";document.body.innerHTML=`<main><di
 /* while a popup is open, the page behind it cannot be reached with the keyboard */
 const hold=(el,on)=>[...document.body.children].forEach(x=>{if(x!==el)x.inert=on});
 const slug=()=>location.pathname.split("/").filter(Boolean).pop();
-function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=wa(t);$("#modal").classList.remove("hidden");hold($("#modal"),true);$("#mgo").focus()}
+function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=$("#magain").href=wa(t);$("#m1").classList.remove("hidden");$("#m2").classList.add("hidden");$("#modal").classList.remove("hidden");hold($("#modal"),true);$("#mgo").focus()}
 function closeM(){if($("#modal").classList.contains("hidden"))return;$("#modal").classList.add("hidden");hold($("#modal"),false);if(lastFocus&&lastFocus.focus)lastFocus.focus()}
 /* navigation tabs: bottom of the screen on phones, top of the page on computers */
 const ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -35,8 +35,10 @@ async function boot(){
   try{SITE=await J("/api/data/site.json")}catch(e){loadErr();throw e}
   document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${esc(SITE.name)}</a><nav class="nav" aria-label="Main">${NAV.filter(n=>!hiddenSecs().has(n[0])).map(([id,t,i])=>`<a href="/#${id}" data-n="${id}">${i}<span data-t="${t}">${t}</span></a>`).join("")}</nav></div></header>`);
   document.body.classList.add("has-nav");document.body.classList.remove("wait");setNav({portfolio:"portfolio",event:"events"}[location.pathname.split("/")[1]]);
-  document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div></div>`);
-  $("#mno").onclick=closeM;$("#mgo").onclick=()=>setTimeout(closeM,300);
+  document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><div id="m1"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div><div id="m2" class="last hidden"><img src="/art/cat-camera.svg" alt=""><h3>One last step</h3><p class="muted">Your message is ready in WhatsApp. Press send there so it reaches me.</p><div class="row"><button class="btn" id="mok">Done</button><a class="btn ghost" id="magain" target="_blank" rel="noopener" href="#">Open WhatsApp again</a></div></div></div></div>`);
+  $("#mno").onclick=closeM;$("#mok").onclick=closeM;
+  /* WhatsApp opens in its own tab or app. Coming back here, the person is reminded to press send. */
+  $("#mgo").onclick=()=>setTimeout(()=>{$("#m1").classList.add("hidden");$("#m2").classList.remove("hidden");$("#mok").focus()},300);
   $("#modal").onclick=e=>{if(e.target===$("#modal"))closeM()};
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeM()});
 }

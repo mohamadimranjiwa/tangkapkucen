@@ -9,11 +9,12 @@
 <link rel="stylesheet" href="/style.css"></head>
 <body class="wait"><main>
 <div class="wrap"><div class="ph-head" style="padding-top:24px"><h1 id="t"></h1><p class="muted" style="margin:6px 0 0">Tap a photo to view it large. Tap the circle to select it. Add your comments, then submit your request.</p><img class="cat-peek" src="/art/cat-peek.svg" alt=""></div><div class="gal" id="gal"></div></div>
-<div class="tray"><div class="wrap">
-<div class="top"><strong>Selected: <span id="cnt">0</span></strong><span class="sel code" id="selNames">No photos selected yet</span></div>
+<div class="tray" id="tray"><div class="wrap">
+<div class="top"><strong>Selected: <span id="cnt">0</span></strong><span class="sel code" id="selNames">No photos selected yet</span><button class="btn hidden" id="more" aria-expanded="false" aria-controls="fold">Continue</button></div>
+<div class="fold" id="fold"><div>
 <textarea id="cm" aria-label="Comments" placeholder="e.g. Please brighten exposure slightly."></textarea>
 <div class="row"><button class="btn" id="send" aria-disabled="true">Submit Request</button><button class="btn ghost" id="clear">Clear selection</button></div>
-<p class="note">WhatsApp opens with your message ready. Review it and press send yourself.</p></div></div></main>
+<p class="note">WhatsApp opens with your message ready. Review it and press send yourself.</p></div></div></div></div></main>
 <div id="lb" class="lb hidden" role="dialog" aria-modal="true" aria-label="Photo viewer"><button class="lbx" id="lbx" aria-label="Close viewer">✕</button><button class="lbn l" id="lbp" aria-label="Previous photo">‹</button><div class="lbimg" id="lbimg"></div><button class="lbn r" id="lbnx" aria-label="Next photo">›</button><div class="lbbar"><strong class="mid code" id="lbname"></strong><button class="btn" id="lbsel">Select this photo</button></div></div>
 <script src="/app.js"></script>
 <script src="/gallery.js"></script></body></html>
