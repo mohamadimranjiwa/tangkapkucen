@@ -1,5 +1,6 @@
+const DATA=J(`/api/gallery/${slug()}`);DATA.catch(()=>{}); /* asked for at once */
 boot().then(async()=>{
-  let g;try{g=await J(`/api/gallery/${slug()}`)}catch(e){return e.status!==404?loadErr():missing("This gallery link is not valid. Please check the link you were sent, or message me on WhatsApp.")}
+  let g;try{g=await DATA}catch(e){return e.status!==404?loadErr():missing("This gallery link is not valid. Please check the link you were sent, or message me on WhatsApp.")}
   document.title=g.title+" – "+SITE.name;$("#t").textContent=g.title;
   const raw=list(g.photos),files=raw.map(x=>typeof x==="object"?x.src:x),names=raw.map((x,i)=>typeof x==="object"&&x.name?x.name:(x?String(x).split("/").pop().replace(/\.[^.]+$/,""):"IMG"+String(i+1).padStart(3,"0")));
   let chosen=[],cur=0,tx=null;

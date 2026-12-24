@@ -111,7 +111,7 @@ button.d{padding:0;color:var(--text);font:700 var(--f1) var(--body)}
 .contact .row{margin-top:20px}
 .contact .btn.ghost{border-color:#fff;color:#fff}
 .spot{width:190px;height:190px;border-radius:50%;background:var(--accent);overflow:hidden;margin:36px 0 0;display:flex;align-items:flex-end;justify-content:center}
-.spot img{width:136px;display:block;margin-bottom:-14px}
+.spot img{width:136px;height:auto;display:block;margin-bottom:-14px}
 footer{background:var(--ink);padding:12px 0 32px;font-size:var(--f1)}
 .back{display:inline-block;color:var(--text2);padding:22px 0 6px;font-size:var(--f1);font-weight:700}
 .ph-head{position:relative;padding:8px 0 20px}
@@ -157,7 +157,7 @@ footer{background:var(--ink);padding:12px 0 32px;font-size:var(--f1)}
 .lbn{top:50%;transform:translateY(-50%)}
 .lbn.l{left:10px}.lbn.r{right:10px}
 .lost{text-align:center;padding:64px 0;color:var(--text2);max-width:420px;margin:0 auto}
-.lost img{width:150px;display:block;margin:0 auto 24px}
+.lost img{width:150px;height:auto;display:block;margin:0 auto 24px}
 .lost .btn{margin-top:20px}
 /* long names lose their middle, so the last part always shows. Codes use a zero with a slash. */
 .mid>span{white-space:pre;overflow-wrap:normal}.mid>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}.mid>span:last-child{flex:none}
@@ -196,7 +196,7 @@ body:has(>.lb:not(.hidden)),body:has(>.modal:not(.hidden)){overflow:hidden}
 ::view-transition-old(photo),::view-transition-new(photo){height:100%;width:100%;object-fit:cover;overflow:clip}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
 /* after WhatsApp opens */
-.last{text-align:center}.last img{width:120px;display:block;margin:0 auto 14px}.last p{margin:6px 0 18px}.last .row{justify-content:center}
+.last{text-align:center}.last img{width:120px;height:auto;display:block;margin:0 auto 14px}.last p{margin:6px 0 18px}.last .row{justify-content:center}
 /* claw swipe in the exact middle of a button, date or tab when it is pointed at, tapped or active.
    It is scratched in from top to bottom, the scar stays while the button is in use, then it fades */
 .btn,.calhead button,.d,.nav a,.tabs button{position:relative;isolation:isolate;--claw:var(--accent)}

@@ -7,13 +7,14 @@ const fmt=d=>new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",m
 const list=p=>typeof p==="number"?Array(p).fill(""):(p||[]);
 /* pic(): real photo if a path is given, otherwise a plain drawing until photos are added */
 const thumb=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
-const pic=(src,h,cls="",small=false)=>src?`<img class="ph ${cls}" src="${esc(small?thumb(src):src)}" alt="" loading="lazy">`:`<div class="ph ${cls}" style="--h:${h}"></div>`;
+/* photos load when they come near the screen. first=true: a photo at the top of the page, loaded straight away */
+const pic=(src,h,cls="",small=false,first=false)=>src?`<img class="ph ${cls}" src="${esc(small?thumb(src):src)}" alt="" ${first?'fetchpriority="high"':'loading="lazy"'}>`:`<div class="ph ${cls}" style="--h:${h}"></div>`;
 const grid=(photos,h)=>list(photos).map((s,i)=>pic(s,h+i*9,i%5===0?"tall":"",true)).join("");
-const missing=t=>{$("main").innerHTML=`<div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" alt="">${t}</div></div><img class="cat-peek floor" src="/art/cat-peek.svg" alt="">`};
+const missing=t=>{$("main").innerHTML=`<div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" width="176" height="278" alt="">${t}</div></div><img class="cat-peek floor" src="/art/cat-peek.svg" alt="">`};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a file name in two parts: if space runs out, the middle goes and the end stays */
 const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.slice(0,k))}</span><span>${esc(n.slice(k))}</span>`};
-const loadErr=()=>{document.body.className="";document.body.innerHTML=`<main><div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" alt="">This page could not load. Please check your internet connection, then try again.<br><a class="btn" href="${esc(location.pathname)}">Try again</a></div></div></main>`};
+const loadErr=()=>{document.body.className="";document.body.innerHTML=`<main><div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" width="176" height="278" alt="">This page could not load. Please check your internet connection, then try again.<br><a class="btn" href="${esc(location.pathname)}">Try again</a></div></div></main>`};
 /* while a popup is open, the page behind it cannot be reached with the keyboard */
 const hold=(el,on)=>[...document.body.children].forEach(x=>{if(x!==el)x.inert=on});
 /* on a touch screen a tap is very short, so the scratch stays a moment longer to be seen */
@@ -43,7 +44,7 @@ async function boot(){
   try{SITE=await J("/api/data/site.json")}catch(e){loadErr();throw e}
   document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${esc(SITE.name)}</a><nav class="nav" aria-label="Main">${NAV.filter(n=>!hiddenSecs().has(n[0])).map(([id,t,i])=>`<a href="/#${id}" data-n="${id}">${i}<span data-t="${t}">${t}</span></a>`).join("")}</nav></div></header>`);
   document.body.classList.add("has-nav");document.body.classList.remove("wait");setNav({portfolio:"portfolio",event:"events"}[location.pathname.split("/")[1]]);
-  document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><div id="m1"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div><div id="m2" class="last hidden"><img src="/art/cat-camera.svg" alt=""><h3>One last step</h3><p class="muted">Your message is ready in WhatsApp. Press send there so it reaches me.</p><div class="row"><button class="btn" id="mok">Done</button><a class="btn ghost" id="magain" target="_blank" rel="noopener" href="#">Open WhatsApp again</a></div></div></div></div>`);
+  document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><div id="m1"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div><div id="m2" class="last hidden"><img src="/art/cat-camera.svg" width="160" height="200" alt=""><h3>One last step</h3><p class="muted">Your message is ready in WhatsApp. Press send there so it reaches me.</p><div class="row"><button class="btn" id="mok">Done</button><a class="btn ghost" id="magain" target="_blank" rel="noopener" href="#">Open WhatsApp again</a></div></div></div></div>`);
   $("#mno").onclick=closeM;$("#mok").onclick=closeM;
   /* WhatsApp opens in its own tab or app. Coming back here, the person is reminded to press send. */
   $("#mgo").onclick=()=>setTimeout(()=>{$("#m1").classList.add("hidden");$("#m2").classList.remove("hidden");$("#mok").focus()},300);

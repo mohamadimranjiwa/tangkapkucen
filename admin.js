@@ -5,10 +5,17 @@ const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.s
 const S={};let TT;const nPh=n=>n+(n===1?" photo":" photos");
 const toast=m=>{const t=$("#toast");clearTimeout(TT);if(!m)return t.classList.add("hidden");t.textContent=m;t.classList.remove("hidden");TT=setTimeout(()=>t.classList.add("hidden"),m.endsWith("…")?120000:2200)};
 const api=(p,o={})=>fetch("/api/admin/"+p,{...o,headers:{"X-Admin":"1",...(o.headers||{})}}).then(r=>{if(r.status===401){showLogin();throw new Error("login")}return r});
-const put=async(p,obj)=>{const r=await api(p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)});if(!r.ok){toast("Could not save");throw new Error("save")}toast("Saved ✓")};
+const put=async(p,obj)=>{const r=await api(p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}).catch(e=>{if(e.message!=="login")toast("Could not save. Check your internet and try again.");throw e});if(!r.ok){toast("Could not save");throw new Error("save")}toast("Saved ✓");
+  if(/^data\/(site|events)$/.test(p))fetch(`/api/${p}.json`,{cache:"reload"}).catch(()=>{}); /* this browser forgets the old copy, so you see your change at once */
+};
+/* saves run one after another, each with the data as it was when you clicked */
+let WQ=Promise.resolve();
+const save=(p,obj)=>{const now=JSON.parse(JSON.stringify(obj));return WQ=WQ.catch(()=>{}).then(()=>put(p,now))};
 const pub=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
-const delImg=s=>s&&s.startsWith("/img/")?api("img?src="+encodeURIComponent(s),{method:"DELETE"}):0;
-const srcOf=e=>typeof e==="object"?e.src:e,th=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
+const srcOf=e=>typeof e==="object"?e.src:e;
+/* removes the files of many photos with one request; only called after the change itself is saved */
+const delImgs=l=>{const s=l.map(srcOf).filter(x=>x&&x.startsWith("/img/"));return s.length?api("img-delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)}).catch(()=>{}):0};
+const th=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
 const arr=x=>Array.isArray(x)?x:[];
 
 /* on a touch screen a tap is very short, so the scratch stays a moment longer to be seen */
@@ -46,11 +53,13 @@ async function uploadMany(files){
 /* reusable photo grid: obj.photos (and obj.cover) are edited, persist() saves */
 function manager(host,obj,persist,opt={}){
   const L=()=>arr(obj.photos);
+  /* show the change straight away, save behind it, and put it back if saving fails */
+  const change=async f=>{const was=[obj.photos,obj.cover];obj.photos=[...L()];f();render();try{await persist();return true}catch(e){[obj.photos,obj.cover]=was;render();return false}};
   const render=()=>{
     host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy" decoding="sync">${opt.objects&&e.name?`<b class="mid code">${mid(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as cover">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple></label>`;
-    host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;obj.photos=L().concat(opt.objects?added:added.map(a=>a.src));await persist();render()};
-    host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;const [e]=L().splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover="";await delImg(srcOf(e));await persist();render()});
-    host.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{obj.cover=srcOf(L()[+b.dataset.c]);await persist();render()});
+    host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;await change(()=>obj.photos.push(...(opt.objects?added:added.map(a=>a.src))))};
+    host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;let e;if(await change(()=>{[e]=obj.photos.splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover=""}))await delImgs([e])});
+    host.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>change(()=>obj.cover=srcOf(obj.photos[+b.dataset.c])));
   };
   render();return {render};
 }
@@ -58,7 +67,7 @@ function manager(host,obj,persist,opt={}){
 /* load everything */
 async function load(){
   [S.site,S.events,S.av]=await Promise.all([pub("/api/data/site.json"),pub("/api/data/events.json"),pub("/api/data/availability.json")]);
-  S.bk=new Set(S.av.booked||[]);S.off=new Set(S.av.unavailable||[]);
+  siteOK=JSON.stringify(S.site);S.bk=new Set(S.av.booked||[]);S.off=new Set(S.av.unavailable||[]);
   const b=await api("bookings");S.book=b.ok?await b.json():{};
   drawCal();drawSite();drawEvents();loadGalleries();
 }
@@ -95,14 +104,17 @@ function pick(k){
 }
 /* one save at a time, always on top of the newest stored calendar, so quick taps or a second device do not undo each other */
 let Q=Promise.resolve();
-const setDays=ch=>Q=Q.catch(()=>{}).then(async()=>{
+const paint=ch=>{for(const [k,st] of Object.entries(ch)){S.bk.delete(k);S.off.delete(k);if(st==="bk")S.bk.add(k);if(st==="un")S.off.add(k)}drawCal()};
+const setDays=ch=>{
+  const was=Object.fromEntries(Object.keys(ch).map(k=>[k,stOf(k)]));paint(ch); /* the colour changes at once, and goes back if saving fails */
+  return Q=Q.catch(()=>{}).then(async()=>{
   try{
     const a=await pub("/api/data/availability.json");if(!Array.isArray(a.booked))throw new Error("read");
     const bk=new Set(a.booked),off=new Set(a.unavailable||[]);
     for(const [k,st] of Object.entries(ch)){bk.delete(k);off.delete(k);if(st==="bk")bk.add(k);if(st==="un")off.add(k)}
-    await put("data/availability",{booked:[...bk].sort(),unavailable:[...off].sort()});S.bk=bk;S.off=off;
-  }catch(e){toast("Could not save the calendar. Please try again.");throw e}finally{drawCal()}
-});
+    await put("data/availability",{booked:[...bk].sort(),unavailable:[...off].sort()});S.bk=bk;S.off=off;drawCal();
+  }catch(e){paint(was);toast("Could not save the calendar. Please try again.");throw e}
+})};
 
 
 /* booking details (private) */
@@ -160,16 +172,17 @@ $("#cprev").onclick=()=>{M--;if(M<0){M=11;Y--}drawCal()};$("#cnext").onclick=()=
 function drawSite(){
   const hero=()=>$("#heroimg").innerHTML=S.site.heroImage?`<img src="${esc(S.site.heroImage)}" alt="">`:'<div class="ph" style="--h:150"></div>';
   hero();
-  $("#herofile").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));if(!a)return;const old=S.site.heroImage;S.site.heroImage=a.src;await put("data/site",S.site);await delImg(old);hero()};
+  $("#herofile").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));if(!a)return;const old=S.site.heroImage;S.site.heroImage=a.src;hero();try{await saveSite()}catch(x){return hero()}await delImgs([old])};
   drawSections();drawCats();
 }
-/* if saving fails, go back to what is really stored */
-const saveSite=()=>put("data/site",S.site).catch(async e=>{S.site=await pub("/api/data/site.json");drawSections();drawCats();throw e});
+/* the page already shows the change; if saving fails, go back to the last saved version */
+let siteOK,waiting=0;
+const saveSite=()=>{const now=JSON.stringify(S.site);waiting++;return save("data/site",S.site).then(()=>{siteOK=now;waiting--},e=>{waiting--;S.site=JSON.parse(siteOK);if(!waiting){drawSections();drawCats()}throw e}).then(()=>{if(!waiting&&JSON.stringify(S.site)!==siteOK){S.site=JSON.parse(siteOK);drawSections();drawCats()}})};
 const SECS=[["portfolio","Portfolio"],["events","Recent events"],["how","How it works"],["book","Availability calendar"],["faq","FAQ"]];
 function drawSections(){
   const off=new Set(S.site.hidden||[]);
   $("#secs").innerHTML=SECS.map(([id,n])=>`<label class="sw">${n}<input type="checkbox" role="switch" data-sec="${id}" ${off.has(id)?"":"checked"}></label>`).join("");
-  $$("#secs input").forEach(b=>b.onchange=()=>{b.checked?off.delete(b.dataset.sec):off.add(b.dataset.sec);S.site.hidden=[...off];saveSite()});
+  $$("#secs input").forEach(b=>b.onchange=()=>{b.checked?off.delete(b.dataset.sec):off.add(b.dataset.sec);S.site.hidden=[...off];saveSite().catch(()=>{})});
 }
 /* a free web address for a section name, ignoring the section itself */
 const catSlug=(title,me)=>{const base=slugify(title);let s=base,n=2;while(S.site.categories.some(x=>x!==me&&x.slug===s))s=base+"-"+n++;return s};
@@ -181,17 +194,17 @@ function drawCats(open){
   on("save",async i=>{
     const c=C[i],t=$(`#cats [data-name="${i}"]`).value.trim();if(!t)return toast("Enter a section name");
     const s=catSlug(t,c);if(s!==c.slug){c.was=[...new Set([...(c.was||[]),c.slug])].filter(x=>x!==s);c.slug=s}
-    c.title=t;await saveSite();drawCats(c)});
-  const move=async(i,d)=>{const c=C[i];C.splice(i,1);C.splice(i+d,0,c);await saveSite();drawCats(c)};
+    c.title=t;drawCats(c);await saveSite()});
+  const move=async(i,d)=>{const c=C[i];C.splice(i,1);C.splice(i+d,0,c);drawCats(c);await saveSite()};
   on("up",i=>move(i,-1));on("down",i=>move(i,1));
   on("remove",async i=>{
     const c=C[i],ph=arr(c.photos);if(!confirm(`Remove "${c.title}"${ph.length?` and delete its ${ph.length} photo${ph.length>1?"s":""}`:""}? This cannot be undone.`))return;
-    C.splice(i,1);await saveSite();for(const p of ph)await delImg(srcOf(p));drawCats()});
+    C.splice(i,1);drawCats();await saveSite();await delImgs(ph)});
 }
 $("#cadd").onclick=async()=>{
   const t=$("#ctitle").value.trim();if(!t)return toast("Enter a section name");
   const c={slug:catSlug(t),title:t,hue:Math.floor(Math.random()*360),cover:"",photos:[]};
-  S.site.categories.push(c);await saveSite();$("#ctitle").value="";drawCats(c);
+  S.site.categories.push(c);drawCats(c);await saveSite();$("#ctitle").value="";
 };
 
 /* events */
@@ -202,17 +215,19 @@ function drawEvents(){
   $$("#elist [data-s]").forEach(h=>{
     const ev=S.events.find(x=>x.slug===h.dataset.s);
     const box=document.createElement("div");h.appendChild(box); /* own box, so redrawing photos keeps the delete button */
-    manager(box,ev,()=>put("data/events",S.events),{cover:true});
+    manager(box,ev,()=>save("data/events",S.events),{cover:true});
     const del=document.createElement("button");del.className="btn ghost";del.style.marginTop="12px";del.textContent="Delete this event";
-    del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;for(const p of arr(ev.photos))await delImg(srcOf(p));S.events=S.events.filter(x=>x!==ev);await put("data/events",S.events);drawEvents()};
+    del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;const all=S.events;S.events=all.filter(x=>x!==ev);drawEvents();try{await save("data/events",S.events)}catch(x){S.events=all;return drawEvents()}await delImgs(arr(ev.photos))};
     h.appendChild(del);
   });
 }
 $("#eadd").onclick=async()=>{
   const title=$("#etitle").value.trim();if(!title)return toast("Enter an event title");
   let slug=slugify(title),n=2;while(S.events.some(x=>x.slug===slug))slug=slugify(title)+"-"+n++;
-  S.events.push({slug,title,date:$("#edate").value,location:$("#eloc").value.trim(),hue:Math.floor(Math.random()*360),cover:"",photos:[]});
-  await put("data/events",S.events);$("#etitle").value="";$("#eloc").value="";drawEvents();
+  const ev={slug,title,date:$("#edate").value,location:$("#eloc").value.trim(),hue:Math.floor(Math.random()*360),cover:"",photos:[]};
+  S.events.push(ev);drawEvents();
+  try{await save("data/events",S.events)}catch(x){S.events=S.events.filter(y=>y!==ev);return drawEvents()}
+  $("#etitle").value="";$("#eloc").value="";
 };
 
 /* client galleries */
@@ -227,7 +242,7 @@ async function openGallery(d){
   <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as “Anyone with the link”. Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step “Google Drive import”.</p>`}</div>
   <button class="btn ghost" data-del>Delete this gallery</button>`;
   host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);const b=e.target;b.textContent="Copied ✓";setTimeout(()=>b.textContent="Copy link",2000)}catch(x){host.querySelector("input").select()}};
-  const mgr=manager(host.querySelector("[data-m]"),g,()=>put("gallery/"+id,g),{objects:true});
+  const mgr=manager(host.querySelector("[data-m]"),g,()=>save("gallery/"+id,g),{objects:true});
   const imp=host.querySelector("[data-imp]");
   if(imp)imp.onclick=()=>importDrive(g,id,host.querySelector("[data-drive]").value.trim(),mgr);
   host.querySelector("[data-del]").onclick=async()=>{if(!confirm("Delete this gallery and all its photos?"))return;await api("gallery/"+id,{method:"DELETE"});toast("Deleted ✓");loadGalleries()};

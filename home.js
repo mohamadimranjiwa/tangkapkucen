@@ -1,7 +1,9 @@
+/* asked for at once, not one after the other */
+const DATA=Promise.all([J("/api/data/events.json"),J("/api/data/availability.json")]);DATA.catch(()=>{});
 boot().then(async()=>{
-  let ev,av;try{[ev,av]=await Promise.all([J("/api/data/events.json"),J("/api/data/availability.json")])}catch(e){return loadErr()}
+  let ev,av;try{[ev,av]=await DATA}catch(e){return loadErr()}
   document.title=SITE.name+" – "+SITE.tagline;$("#nm").textContent=SITE.name;$("#yr").textContent=new Date().getFullYear();
-  $("#hero").innerHTML=`<div class="shot">${pic(SITE.heroImage,150)}<div class="rip"></div></div><div class="sheet"><div class="wrap"><img class="cat-sit" src="/art/cat-camera.svg" alt=""><h1>${esc(SITE.name)}</h1><p>${esc(SITE.tagline)}</p><div class="row"><a class="btn" href="#portfolio">View portfolio</a><a class="btn ghost" href="#book">Check availability</a></div></div></div>`;
+  $("#hero").innerHTML=`<div class="shot">${pic(SITE.heroImage,150,"",false,true)}<div class="rip"></div></div><div class="sheet"><div class="wrap"><img class="cat-sit" src="/art/cat-camera.svg" alt=""><h1>${esc(SITE.name)}</h1><p>${esc(SITE.tagline)}</p><div class="row"><a class="btn" href="#portfolio">View portfolio</a><a class="btn ghost" href="#book">Check availability</a></div></div></div>`;
   /* sections switched off in the admin page */
   hiddenSecs().forEach(id=>{const s=document.getElementById(id);if(s)s.classList.add("hidden");$$(`#hero a[href="#${id}"]`).forEach(a=>a.classList.add("hidden"))});
   $("#cats").innerHTML=SITE.categories.map(c=>`<a class="cat" href="/portfolio/${esc(c.slug)}">${pic(c.cover||list(c.photos)[0],c.hue,"",true)}<h3>${esc(c.title)}</h3></a>`).join("");

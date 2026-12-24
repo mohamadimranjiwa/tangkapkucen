@@ -56,15 +56,23 @@ async function newSession(env) {
   await env.BUCKET.put("private/sessions/" + hex(await crypto.subtle.digest("SHA-256", enc.encode(code))), JSON.stringify({ exp: Date.now() + 7 * 864e5, pw: await sign(env, "session") }));
   return code;
 }
-async function stored(env, req, key, fallback) {
-  const o = await env.BUCKET.get(key);
-  if (o) return new Response(o.body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+/* keep = how browsers may reuse the answer. Unchanged data is answered with "304 not changed" instead of being sent again. */
+async function stored(env, req, key, fallback, keep = "no-store") {
+  const seen = req.headers.get("If-None-Match");
+  const o = await env.BUCKET.get(key, seen ? { onlyIf: new Headers({ "If-None-Match": seen }) } : {});
+  if (o) {
+    const h = { "Content-Type": "application/json", "Cache-Control": keep, ETag: o.httpEtag };
+    return o.body ? new Response(o.body, { headers: h }) : new Response(null, { status: 304, headers: h });
+  }
   const r = await env.ASSETS.fetch(new Request(new URL(fallback, req.url)));
   if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return J({ error: "not found" }, 404);
   return new Response(r.body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
 const BOOKING = ["title", "time", "hours", "venue", "price", "pictures", "client", "phone", "style", "notes"];
 const bookings = async env => { const o = await env.BUCKET.get("private/bookings.json"); return o ? await o.json() : {}; };
+/* site settings and events rarely change: a browser may reuse them for 1 minute, and for 10 more while it fetches the new ones.
+   The calendar and client galleries are always read fresh. */
+const KEEP = { site: "public, max-age=60, stale-while-revalidate=600", events: "public, max-age=60, stale-while-revalidate=600" };
 /* change the bookings without losing another change made at the same moment: only save if nobody saved in between, else retry */
 async function changeBookings(env, change) {
   for (let i = 0; i < 12; i++) {
@@ -86,10 +94,13 @@ const VALID = {
   events: d => Array.isArray(d) && d.every(e => isItem(e) && typeof e.date === "string"),
   availability: d => isObj(d) && isDays(d.booked) && isDays(d.unavailable || [])
 };
-const delImg = async (env, src) => {
-  const m = /^\/img\/([a-z0-9]{8,32})\.jpg$/.exec(src || "");
-  if (m) await env.BUCKET.delete([`img/${m[1]}.jpg`, `img/${m[1]}_t.jpg`]);
+/* deletes any number of photos (big and small version) in one go; storage takes up to 1000 files at a time */
+const delImgs = async (env, photos) => {
+  const keys = photos.flatMap(p => { const m = /^\/img\/([a-z0-9]{8,32})\.jpg$/.exec((isObj(p) ? p.src : p) || ""); return m ? [`img/${m[1]}.jpg`, `img/${m[1]}_t.jpg`] : []; });
+  for (let i = 0; i < keys.length; i += 1000) await env.BUCKET.delete(keys.slice(i, i + 1000));
 };
+/* title and photo count are kept as a label on each gallery file, so listing galleries does not open every file */
+const label = g => { const title = encodeURIComponent(g.title.toWellFormed()); return title.length > 1500 ? {} : { title, count: String(g.photos.length) }; };
 
 async function api(req, env, u, p) {
   const m = req.method;
@@ -108,7 +119,7 @@ async function api(req, env, u, p) {
     return J({ error: "Wrong password" }, 401);
   }
   let x;
-  if ((x = p.match(/^\/api\/data\/(site|events|availability)\.json$/)) && m === "GET") return stored(env, req, `data/${x[1]}.json`, `/data/${x[1]}.json`);
+  if ((x = p.match(/^\/api\/data\/(site|events|availability)\.json$/)) && m === "GET") return stored(env, req, `data/${x[1]}.json`, `/data/${x[1]}.json`, KEEP[x[1]]);
   if ((x = p.match(/^\/api\/gallery\/([a-z0-9]{4,20})$/)) && m === "GET") {
     if (await tooMany(env.GALLERY_LIMIT, req)) return J({ error: "Too many tries" }, 429, { "Retry-After": "60" });
     return stored(env, req, `galleries/${x[1]}.json`, `/data/galleries/${x[1]}.json`);
@@ -156,13 +167,21 @@ async function api(req, env, u, p) {
     await env.BUCKET.put(`img/${id}${u.searchParams.get("t") === "1" ? "_t" : ""}.jpg`, buf, { httpMetadata: { contentType: "image/jpeg" } });
     return J({ ok: true });
   }
-  if (p === "/api/admin/img" && m === "DELETE") { await delImg(env, u.searchParams.get("src")); return J({ ok: true }); }
+  if (p === "/api/admin/img" && m === "DELETE") { await delImgs(env, [u.searchParams.get("src")]); return J({ ok: true }); }
+  if (p === "/api/admin/img-delete" && m === "POST") {
+    const t = await req.text(); if (t.length > 3e5) return J({ error: "too large" }, 413);
+    let l; try { l = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
+    if (!Array.isArray(l) || !l.every(s => isImg(s))) return J({ error: "bad data" }, 400);
+    await delImgs(env, l); return J({ ok: true });
+  }
 
   if (p === "/api/admin/galleries" && m === "GET") {
-    const l = await env.BUCKET.list({ prefix: "galleries/", limit: 500 }), out = [];
-    for (const o of l.objects) {
-      try { const g = await (await env.BUCKET.get(o.key)).json(); out.push({ id: o.key.slice(10, -5), title: g.title || "", count: (g.photos || []).length, t: +o.uploaded }); } catch (e) {}
-    }
+    const files = [], out = []; let cursor;
+    do { const l = await env.BUCKET.list({ prefix: "galleries/", include: ["customMetadata"], cursor }); files.push(...l.objects); cursor = l.truncated ? l.cursor : null; } while (cursor);
+    const row = (o, title, count) => out.push({ id: o.key.slice(10, -5), title, count, t: +o.uploaded }), old = [];
+    for (const o of files) { const c = o.customMetadata || {}; if (c.count) row(o, decodeURIComponent(c.title), +c.count); else old.push(o); }
+    /* galleries saved before labels existed: opened a few at a time, until their next save adds the label */
+    for (let i = 0; i < old.length; i += 6) await Promise.all(old.slice(i, i + 6).map(async o => { try { const g = await (await env.BUCKET.get(o.key)).json(); row(o, g.title || "", (g.photos || []).length); } catch (e) {} }));
     return J(out.sort((a, b) => b.t - a.t));
   }
   if ((x = p.match(/^\/api\/admin\/gallery\/([a-z0-9]{4,20})$/))) {
@@ -171,12 +190,12 @@ async function api(req, env, u, p) {
       const t = await req.text(); if (t.length > 5e5) return J({ error: "too large" }, 413);
       let g; try { g = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
       if (!isObj(g) || typeof g.title !== "string" || !Array.isArray(g.photos) || !isPhotos(g.photos)) return J({ error: "bad gallery" }, 400);
-      await env.BUCKET.put(key, t, { httpMetadata: { contentType: "application/json" } });
+      await env.BUCKET.put(key, t, { httpMetadata: { contentType: "application/json" }, customMetadata: label(g) });
       return J({ ok: true });
     }
     if (m === "DELETE") {
       const o = await env.BUCKET.get(key);
-      if (o) { try { for (const ph of (await o.json()).photos || []) await delImg(env, typeof ph === "object" ? ph.src : ph); } catch (e) {} }
+      if (o) { try { await delImgs(env, (await o.json()).photos || []); } catch (e) {} }
       await env.BUCKET.delete(key);
       return J({ ok: true });
     }
