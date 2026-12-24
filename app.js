@@ -11,6 +11,8 @@ const pic=(src,h,cls="",small=false)=>src?`<img class="ph ${cls}" src="${esc(sma
 const grid=(photos,h)=>list(photos).map((s,i)=>pic(s,h+i*9,i%5===0?"tall":"",true)).join("");
 const missing=t=>{$("main").innerHTML=`<div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" alt="">${t}</div></div><img class="cat-peek floor" src="/art/cat-peek.svg" alt="">`};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* a file name in two parts: if space runs out, the middle goes and the end stays */
+const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.slice(0,k))}</span><span>${esc(n.slice(k))}</span>`};
 const slug=()=>location.pathname.split("/").filter(Boolean).pop();
 function confirmSend(t){lastFocus=document.activeElement;$("#mtext").textContent=t;$("#mgo").href=wa(t);$("#modal").classList.remove("hidden");$("#mgo").focus()}
 function closeM(){$("#modal").classList.add("hidden");if(lastFocus&&lastFocus.focus)lastFocus.focus()}

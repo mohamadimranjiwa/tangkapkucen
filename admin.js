@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* a file name in two parts: if space runs out, the middle goes and the end stays */
+const mid=n=>{n=String(n);const k=Math.max(0,n.length-7);return `<span>${esc(n.slice(0,k))}</span><span>${esc(n.slice(k))}</span>`};
 const S={};let TT;
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.remove("hidden");clearTimeout(TT);TT=setTimeout(()=>t.classList.add("hidden"),m.endsWith("…")?120000:2200)};
 const api=(p,o={})=>fetch("/api/admin/"+p,{...o,headers:{"X-Admin":"1",...(o.headers||{})}}).then(r=>{if(r.status===401){showLogin();throw new Error("login")}return r});
@@ -42,7 +44,7 @@ async function uploadMany(files){
 function manager(host,obj,persist,opt={}){
   const L=()=>arr(obj.photos);
   const render=()=>{
-    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy">${opt.objects&&e.name?`<b>${esc(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as cover">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple hidden></label>`;
+    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy" decoding="sync">${opt.objects&&e.name?`<b class="mid code">${mid(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as cover">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple></label>`;
     host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;obj.photos=L().concat(opt.objects?added:added.map(a=>a.src));await persist();render()};
     host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;const [e]=L().splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover="";await delImg(srcOf(e));await persist();render()});
     host.querySelectorAll("[data-c]").forEach(b=>b.onclick=async()=>{obj.cover=srcOf(L()[+b.dataset.c]);await persist();render()});
@@ -65,6 +67,8 @@ const key=(y,m,d)=>`${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"
 const T0=new Date(),today=key(T0.getFullYear(),T0.getMonth(),T0.getDate());
 const long=k=>new Date(k+"T00:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const stOf=k=>S.bk.has(k)?"bk":S.off.has(k)?"un":"av",STN={bk:"booked",un:"unavailable",av:"available"};
+/* how soon a booking is, in words */
+const inDays=k=>{const n=Math.round((new Date(k+"T00:00:00")-new Date(today+"T00:00:00"))/864e5);return n===0?"today":n===1?"tomorrow":n===-1?"yesterday":n>0?`in ${n} days`:`${-n} days ago`};
 let SEL=today,dirty=false;
 function drawCal(){
   $("#cm").textContent=MN[M]+" "+Y;
@@ -104,7 +108,7 @@ const clock=t=>new Date("2000-01-01T"+t).toLocaleTimeString("en-GB",{hour:"numer
 const SHOW=[["time","Start time",clock],["venue","Venue"],["hours","Hours"],["price","Price",v=>"RM "+v],["pictures","Pictures"],["client","Client"],["phone","Phone"],["style","Photo style"],["notes","Notes"]];
 function drawView(){
   const b=S.book[SEL],st=stOf(SEL),color={bk:"--red",un:"--gray",av:"--ok"}[st],btn=(id,t,c="")=>`<button class="btn ${c}" id="${id}">${t}</button>`;
-  $("#bkv").innerHTML=`<h3>${b?esc(b.title):long(SEL)}</h3>${b?`<p class="muted" style="margin:4px 0 0">${long(SEL)}</p>`:""}<p class="badge"><b style="background:var(${color})"></b>${{bk:"Booked",un:"Unavailable",av:"Available"}[st]}</p>`+
+  $("#bkv").innerHTML=`<h3>${b?esc(b.title):long(SEL)}</h3>${b?`<p class="muted" style="margin:4px 0 0">${long(SEL)}</p>`:""}<p class="badge"><b style="background:var(${color})"></b>${{bk:"Booked · "+inDays(SEL),un:"Unavailable",av:"Available"}[st]}</p>`+
     (b?`<dl class="dl">${SHOW.filter(f=>b[f[0]]).map(([n,t,f])=>`<div><dt>${t}</dt><dd>${esc(f?f(b[n]):b[n])}</dd></div>`).join("")}</dl>`:`<p class="muted" style="margin:10px 0 0">${{bk:"This date is booked, but it has no details yet.",un:"Clients cannot ask for this date.",av:"No booking on this date."}[st]}</p>`)+
     `<div class="row">${b?btn("vedit","Edit")+btn("vcancel","Cancel booking","ghost"):st==="bk"?btn("vedit","Add details")+btn("vcancel","Cancel booking","ghost"):st==="un"?btn("vopen","Make available"):btn("vedit","Add booking")}</div>`;
   const on=(id,f)=>{const x=$("#"+id);if(x)x.onclick=f};
@@ -216,7 +220,7 @@ async function loadGalleries(){
 }
 async function openGallery(d){
   const id=d.dataset.id,g=await pub("/api/gallery/"+id),host=d.querySelector("div"),url=location.origin+"/client-gallery/"+id;
-  host.innerHTML=`<div class="copy"><input type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><div data-m></div>
+  host.innerHTML=`<div class="copy"><input class="code" type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><div data-m></div>
   <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as "Anyone with the link". Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step "Google Drive import".</p>`}</div>
   <button class="btn ghost" data-del>Delete this gallery</button>`;
   host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);e.target.textContent="Copied ✓"}catch(x){host.querySelector("input").select()}};

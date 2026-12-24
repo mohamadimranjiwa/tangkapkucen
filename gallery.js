@@ -5,7 +5,7 @@ boot().then(async()=>{
   let chosen=[],cur=0,tx=null;
   /* remember the picks in this tab, so opening another page and coming back does not lose them */
   const memo="picks:"+slug();try{const m=JSON.parse(sessionStorage.getItem(memo));chosen=m.chosen.filter(n=>names.includes(n));$("#cm").value=m.text}catch(e){}
-  $("#gal").innerHTML=names.map((n,i)=>`<div class="g" data-n="${esc(n)}"><button class="op" data-i="${i}" aria-label="View photo ${esc(n)}">${pic(files[i],30+i*6,"",true)}</button><span class="no">${esc(n)}</span><button class="ck" aria-pressed="false" aria-label="Select photo ${esc(n)}"></button></div>`).join("");
+  $("#gal").innerHTML=names.map((n,i)=>`<div class="g" data-n="${esc(n)}"><button class="op" data-i="${i}" aria-label="View photo ${esc(n)}">${pic(files[i],30+i*6,"",true)}</button><span class="no mid code">${mid(n)}</span><button class="ck" aria-pressed="false" aria-label="Select photo ${esc(n)}"></button></div>`).join("");
   const msg=()=>`Gallery: ${g.title}\n\nSelected Photos:\n\n${chosen.join("\n")}\n\nComments:\n\n${$("#cm").value.trim()||"(none)"}`;
   function upd(){
     $("#cnt").textContent=chosen.length;$("#selNames").textContent=chosen.length?chosen.join(", "):"No photos selected yet";
@@ -24,9 +24,17 @@ boot().then(async()=>{
   $("#clear").onclick=()=>{chosen=[];$$(".g").forEach(el=>{el.classList.remove("on");el.querySelector(".ck").setAttribute("aria-pressed","false")});upd()};
   $("#send").onclick=()=>{if(chosen.length)confirmSend(msg())};
   /* full-screen viewer */
-  const show=i=>{cur=(i+names.length)%names.length;$("#lbimg").innerHTML=pic(files[cur],30+cur*6);$("#lbname").textContent=names[cur];upd()};
+  /* the next photo is made ready first, then swapped in, so nothing flashes: the small one straight away, then the sharp one */
+  const show=i=>{
+    cur=(i+names.length)%names.length;$("#lbname").innerHTML=mid(names[cur]);upd();
+    const at=cur,src=files[at],box=$("#lbimg");let sharp=false;
+    if(!src){box.innerHTML=pic("",30+at*6);return}
+    const put=(u,full)=>{const im=new Image();im.className="ph";im.alt="";im.src=u;const go=()=>{if(cur!==at||(sharp&&!full))return;sharp=full;box.replaceChildren(im)};im.decode().then(go,full?go:()=>{})};
+    put(thumb(src),false);put(src,true);
+    const nx=files[(at+1)%files.length];if(nx)new Image().src=nx;
+  };
   const closeLb=()=>$("#lb").classList.add("hidden");
-  $$(".g .op").forEach(b=>b.onclick=()=>{$("#lb").classList.remove("hidden");show(+b.dataset.i);$("#lbx").focus()});
+  $$(".g .op").forEach(b=>b.onclick=()=>{$("#lbimg").replaceChildren();$("#lb").classList.remove("hidden");show(+b.dataset.i);$("#lbx").focus()});
   $("#lbx").onclick=closeLb;$("#lbp").onclick=()=>show(cur-1);$("#lbnx").onclick=()=>show(cur+1);
   $("#lbsel").onclick=()=>$$(".g .ck")[cur].click();
   $("#lb").addEventListener("touchstart",e=>{tx=e.touches[0].clientX},{passive:true});
