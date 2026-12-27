@@ -122,6 +122,9 @@ footer{background:var(--ink);padding:12px 0 32px;font-size:var(--f1)}
 .pgrid .ph{aspect-ratio:3/2;border-radius:14px}
 .pgrid .tall{grid-row:span 2;aspect-ratio:auto;height:100%}
 .pgrid>p,.gal>p{grid-column:1/-1}
+.dlbar{padding:0 0 18px}.dlbar .note{margin:8px 0 0;font-size:var(--f1);color:var(--text2)}
+.lbdl{flex:none;width:44px;height:44px;margin-left:auto;padding:0;border:0;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center}.lbdl.hidden{display:none}.lbdl svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#dlm progress{display:block;width:100%;height:10px;margin:0 0 18px;border:0;border-radius:99px;overflow:hidden;background:var(--bg2);accent-color:var(--accent);appearance:none}#dlm progress::-webkit-progress-bar{background:var(--bg2)}#dlm progress::-webkit-progress-value{background:var(--accent)}#dlm progress::-moz-progress-bar{background:var(--accent)}
 .gal{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .g{position:relative;isolation:isolate;border-radius:16px;aspect-ratio:3/2}
 .g .op{position:absolute;inset:0;padding:0;border:0;background:none;border-radius:16px;overflow:hidden}

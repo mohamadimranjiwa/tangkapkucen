@@ -22,6 +22,9 @@ details>div{padding:0 14px 14px}
 .at img{width:100%;height:100%;object-fit:cover;display:block}
 .at button{position:absolute;top:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(22,20,42,.72);color:#fff;padding:0}
 .at button::after{content:"";position:absolute;inset:-7px}.at .x{right:4px}.at .c{left:4px}.at.cv .c{background:var(--accent);color:var(--ink)}
+.at .mv{top:auto;bottom:4px;right:4px;cursor:grab;touch-action:none;line-height:1}.at:has(b) .mv{bottom:30px}
+.at.lift{z-index:5;pointer-events:none;opacity:.85;box-shadow:0 10px 26px rgba(22,20,42,.4)}.at.to-l,.at.to-r{overflow:visible}.at.to-l img,.at.to-r img{border-radius:14px;opacity:.6}
+.at.to-l::before,.at.to-r::before{content:"";position:absolute;top:0;bottom:0;width:5px;border-radius:9px;background:var(--accent)}.at.to-l::before{left:-7px}.at.to-r::before{right:-7px}
 .at b{display:flex;position:absolute;left:0;right:0;bottom:0;font-size:var(--f1);font-weight:600;color:#fff;background:rgba(22,20,42,.66);padding:2px 4px}
 .fld{display:grid;gap:8px;margin:8px 0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}.tools input{flex:1 1 180px;width:auto!important}.tools .btn{padding:10px 16px}.tools .mv{width:46px;padding:10px 0}.tools .btn:disabled{opacity:.3;cursor:default}

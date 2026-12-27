@@ -37,19 +37,62 @@ $$("#tabs [data-t]").forEach(b=>b.onclick=()=>{$$("#tabs [data-t]").forEach(x=>x
 
 /* photo processing and upload (resized in the browser first) */
 const scale=(b,max,q)=>{const r=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*r);c.height=Math.round(b.height*r);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return new Promise(res=>c.toBlob(res,"image/jpeg",q))};
-async function uploadFile(f){
+/* client galleries: the untouched original is kept too, for downloads. Drive photos are copied from Google straight to storage. */
+const TYPES={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",heif:"image/heif",avif:"image/avif",gif:"image/gif",bmp:"image/bmp",tif:"image/tiff",tiff:"image/tiff"};
+async function keepOriginal(id,f,drive){
+  let r;
+  if(drive)r=await api("drive-original?"+new URLSearchParams({id:drive.id,photo:id,size:drive.size,md5:drive.md5Checksum,type:drive.mimeType}),{method:"POST"});
+  else{
+    const type=f.type||TYPES[f.name.split(".").pop().toLowerCase()]||"",sum=await crypto.subtle.digest("SHA-256",await f.arrayBuffer());
+    r=await api("original?id="+id,{method:"PUT",headers:{"Content-Type":type,"X-Sha256":[...new Uint8Array(sum)].map(b=>b.toString(16).padStart(2,"0")).join("")},body:f});
+  }
+  if(!r.ok||(await r.json()).size!==f.size)throw new Error("original");
+  return f.size;
+}
+async function uploadFile(f,keep,drive){
   const id=crypto.randomUUID().replace(/-/g,"").slice(0,16);
   const bmp=await createImageBitmap(f,{imageOrientation:"from-image"});
   const parts=[[await scale(bmp,2000,.86),0],[await scale(bmp,800,.8),1]];
-  for(const [b,t] of parts){const r=await api(`upload?id=${id}&t=${t}`,{method:"PUT",headers:{"Content-Type":"image/jpeg"},body:b});if(!r.ok)throw new Error("upload")}
-  return {src:`/img/${id}.jpg`,name:f.name.replace(/\.[^.]+$/,"")};
+  const src=`/img/${id}.jpg`,out={src,name:f.name.replace(/\.[^.]+$/,"")};
+  try{
+    for(const [b,t] of parts){const r=await api(`upload?id=${id}&t=${t}`,{method:"PUT",headers:{"Content-Type":"image/jpeg"},body:b});if(!r.ok)throw new Error("upload")}
+    if(keep)out.full=await keepOriginal(id,f,drive);
+  }catch(e){await delImgs([src]);throw e} /* a photo is added complete or not at all */
+  return out;
 }
-async function uploadMany(files){
+async function uploadMany(files,keep){
   const out=[],bad=[];let n=0;
-  for(const f of files){toast(`Uploading ${++n} of ${files.length}…`);try{out.push(await uploadFile(f))}catch(e){console.warn(f.name,e);bad.push(f.name)}}
+  for(const f of files){toast(`Uploading ${++n} of ${files.length}…`);try{out.push(await uploadFile(f,keep))}catch(e){console.warn(f.name,e);bad.push(f.name)}}
   if(bad.length){toast("");alert(`${out.length} of ${files.length} uploaded. These did not work, so please add them again:\n\n${bad.join("\n")}`)}else if(out.length)toast("Uploaded ✓");return out;
 }
 
+/* change the order: drag a photo by its handle (or anywhere on it with a mouse), or tap the handle and type its new place */
+function sortable(grid,move){
+  const tiles=()=>[...grid.querySelectorAll(".at")];
+  grid.onpointerdown=e=>{
+    const h=e.target.closest(".mv"),t=e.target.closest(".at");
+    if(!t||e.button||(!h&&(e.pointerType!=="mouse"||e.target.closest("button"))))return;
+    e.preventDefault();if(h)h.focus({preventScroll:true});grid.setPointerCapture(e.pointerId);
+    const all=tiles(),from=all.indexOf(t),x0=e.clientX,y0=e.clientY,s0=scrollY;let x=x0,y=y0,on=false,to=from,raf;
+    const step=()=>{
+      if(on){
+        if(y<110)scrollBy({top:-14,behavior:"instant"});else if(y>innerHeight-70)scrollBy({top:14,behavior:"instant"});
+        t.style.translate=`${x-x0}px ${y-y0+scrollY-s0}px`;
+        const o=document.elementFromPoint(x,y),k=all.indexOf(o&&o.closest(".at"));
+        if(k>-1&&k!==to){to=k;all.forEach((a,i)=>{a.classList.toggle("to-l",i===to&&to<from);a.classList.toggle("to-r",i===to&&to>from)})}
+      }
+      raf=requestAnimationFrame(step)};
+    raf=requestAnimationFrame(step);
+    grid.onpointermove=m=>{if(m.pointerId!==e.pointerId)return;x=m.clientX;y=m.clientY;if(!on&&Math.hypot(x-x0,y-y0)>6){on=true;t.classList.add("lift")}};
+    const end=ok=>{cancelAnimationFrame(raf);grid.onpointermove=grid.onpointerup=grid.onpointercancel=null;t.style.translate="";all.forEach(a=>a.classList.remove("lift","to-l","to-r"));
+      if(ok&&on&&to!==from)move(from,to);
+      else if(ok&&!on&&h){const n=parseInt(prompt(`Move this photo to which place? Type a number from 1 (first) to ${all.length} (last).`,from+1),10);if(n){const k=Math.min(all.length,Math.max(1,n))-1;if(k!==from)move(from,k)}}};
+    grid.onpointerup=m=>{if(m.pointerId===e.pointerId)end(true)};grid.onpointercancel=m=>{if(m.pointerId===e.pointerId)end(false)};
+  };
+  grid.onkeydown=e=>{
+    const h=e.target.closest(".mv"),d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!h||!d)return;
+    e.preventDefault();const i=tiles().indexOf(h.parentNode),k=i+d;if(k>=0&&k<tiles().length)move(i,k,true)};
+}
 /* reusable photo grid: obj.photos (and obj.cover) are edited, persist() saves */
 function manager(host,obj,persist,opt={}){
   const L=()=>arr(obj.photos);
@@ -60,8 +103,9 @@ function manager(host,obj,persist,opt={}){
   const setCover=async s=>{const old=obj.cover;if(await change(()=>obj.cover=s))await drop(old)};
   const render=()=>{
     if(opt.draw)opt.draw();
-    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy" decoding="sync">${opt.objects&&e.name?`<b class="mid code">${mid(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as ${opt.cover}" title="Use as ${opt.cover}">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple></label>`;
-    host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;await change(()=>obj.photos.push(...(opt.objects?added:added.map(a=>a.src))))};
+    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy" decoding="sync" draggable="false">${opt.objects&&e.name?`<b class="mid code">${mid(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as ${opt.cover}" title="Use as ${opt.cover}">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button><button class="mv" aria-label="Move photo ${i+1}. Drag it, or use the arrow keys." title="Drag to move">⠿</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div>${L().length>1?'<p class="sm">Drag ⠿ to change the order, or tap it to type a place number.</p>':""}<label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple></label>`;
+    host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files],opt.objects);if(!added.length)return;await change(()=>obj.photos.push(...(opt.objects?added:added.map(a=>a.src))))};
+    sortable(host.querySelector(".am"),(from,to,key)=>{change(()=>{const [e]=obj.photos.splice(from,1);obj.photos.splice(to,0,e)});if(key)host.querySelectorAll(".mv")[to].focus()});
     host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;let e;if(await change(()=>{[e]=obj.photos.splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover=""}))await delImgs([e])});
     host.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>setCover(srcOf(L()[+b.dataset.c])));
   };
@@ -247,15 +291,19 @@ async function loadGalleries(){
 }
 async function openGallery(d){
   const id=d.dataset.id,g=await pub("/api/gallery/"+id),host=d.querySelector("div"),url=location.origin+"/client-gallery/"+id;
-  host.innerHTML=`<div class="copy"><input class="code" type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><div data-m></div>
+  host.innerHTML=`<div class="copy"><input class="code" type="text" readonly value="${url}" aria-label="Private link"><button class="btn" data-copy>Copy link</button></div><label class="sw">Guests can download the original photos<input type="checkbox" role="switch" data-dl ${g.download?"checked":""}></label><p class="sm" data-size></p><div data-m></div>
   <div class="card" style="background:var(--bg)"><strong>Import from Google Drive</strong>${S.drive?`<div class="fld"><input type="text" placeholder="Paste the Google Drive folder link" data-drive aria-label="Drive folder link"><button class="btn ghost" data-imp>Import photos</button></div><p class="sm">The folder must be shared as “Anyone with the link”. Large folders take a while, so keep this page open.</p>`:`<p class="sm">Not set up yet. See the README, step “Google Drive import”.</p>`}</div>
   <button class="btn ghost" data-del>Delete this gallery</button>`;
   host.querySelector("[data-copy]").onclick=async e=>{try{await navigator.clipboard.writeText(url);const b=e.target;b.textContent="Copied ✓";setTimeout(()=>b.textContent="Copy link",2000)}catch(x){host.querySelector("input").select()}};
-  const mgr=manager(host.querySelector("[data-m]"),g,()=>save("gallery/"+id,g),{objects:true});
+  const sizes=()=>{const l=arr(g.photos),old=l.filter(p=>!p.full).length,all=l.reduce((n,p)=>n+(p.full||0),0);
+    host.querySelector("[data-size]").textContent=(all?`Original files: ${size(all)}. `:"")+(old?`${nPh(old)} added before downloads existed, so guests cannot download ${old===1?"it":"them"}. Delete and add again to fix this.`:"")};
+  const mgr=manager(host.querySelector("[data-m]"),g,()=>save("gallery/"+id,g),{objects:true,draw:sizes});
+  host.querySelector("[data-dl]").onchange=async e=>{const b=e.target;g.download=b.checked;try{await save("gallery/"+id,g)}catch(x){g.download=!g.download;b.checked=g.download}};
   const imp=host.querySelector("[data-imp]");
   if(imp)imp.onclick=()=>importDrive(g,id,host.querySelector("[data-drive]").value.trim(),mgr);
   host.querySelector("[data-del]").onclick=async()=>{if(!confirm("Delete this gallery and all its photos?"))return;await api("gallery/"+id,{method:"DELETE"});toast("Deleted ✓");loadGalleries()};
 }
+const size=b=>b<1e9?`${Math.max(1,Math.round(b/1e6))} MB`:`${(b/1e9).toFixed(1)} GB`;
 async function importDrive(g,id,url,mgr){
   if(!url)return toast("Paste a Drive folder link first");
   toast("Reading the folder…");
@@ -265,15 +313,15 @@ async function importDrive(g,id,url,mgr){
   g.photos=arr(g.photos);let n=0;const bad=[];
   for(const f of d.files){
     toast(`Importing ${++n} of ${d.files.length}…`);
-    try{const res=await api("drive-file?id="+f.id);if(!res.ok)throw new Error("download");g.photos.push(await uploadFile(new File([await res.blob()],f.name)))}catch(e){console.warn("skipped",f.name,e);bad.push(f.name)}
-    if(n%10===0)await put("gallery/"+id,g);
+    try{const res=await api("drive-file?id="+f.id);if(!res.ok)throw new Error("download");g.photos.push(await uploadFile(new File([await res.blob()],f.name),true,f))}catch(e){console.warn("skipped",f.name,e);bad.push(f.name)}
+    if(n%10===0)await save("gallery/"+id,g);
   }
-  await put("gallery/"+id,g);mgr.render();if(bad.length){toast("");alert(`${d.files.length-bad.length} of ${d.files.length} imported. These did not work:\n\n${bad.join("\n")}`)}else toast("Import finished ✓");
+  await save("gallery/"+id,g);mgr.render();if(bad.length){toast("");alert(`${d.files.length-bad.length} of ${d.files.length} imported. These did not work:\n\n${bad.join("\n")}`)}else toast("Import finished ✓");
 }
 $("#gadd").onclick=async()=>{
   const title=$("#gtitle").value.trim();if(!title)return toast("Enter a gallery title");
   const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
-  await put("gallery/"+id,{title,photos:[]});$("#gtitle").value="";loadGalleries();
+  await put("gallery/"+id,{title,photos:[],download:false});$("#gtitle").value="";loadGalleries();
 };
 
 /* Enter works like the button */

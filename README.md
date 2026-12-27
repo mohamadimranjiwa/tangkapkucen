@@ -19,7 +19,9 @@ Menu names in Cloudflare change now and then, so look for the closest match. The
 - **Homepage sections:** in Site photos, switch Portfolio, Recent events, How it works, Availability calendar or FAQ on or off. Switching off only hides a section.
 - **Photo sections:** in Site photos, add, rename, move or remove the cards under Portfolio. Old links keep working after a rename. Removing a section also deletes its photos.
 - **Events:** add an event (title, date, location), then add its photos and choose its hero photo (the big photo at the top). If you choose none, the first photo is used. The 3 newest show on the homepage.
-- **Client galleries:** create a gallery, add photos (file names become the photo names clients see), copy the private link and send it on WhatsApp.
+- **Client galleries:** create a gallery, add photos (file names become the photo names clients see), copy the private link and send it on WhatsApp. Switch on **Guests can download the original photos** when the client may keep them: guests then get Download buttons that give the untouched original files (iPhone: saved to Photos; Android and computer: the Downloads folder). It is off for every new gallery.
+- **Order of photos:** drag a photo by its ⠿ handle, or tap the handle and type a place number. The first photo is shown first (and is the event's hero photo if you did not choose one).
+- **Storage:** client galleries also keep the full original files, which use much more space. Cloudflare gives 10 GB free per month, then charges a small amount. Delete galleries you no longer need.
 - Photos are resized in your browser before upload (2000px for viewing, 800px for thumbnails), so uploads stay fast.
 
 ## Google Drive import (optional, one-time setup)

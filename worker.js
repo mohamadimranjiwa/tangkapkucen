@@ -86,7 +86,7 @@ async function changeBookings(env, change) {
 /* saved data must have the right shape, so a bad save cannot break the site or smuggle anything in */
 const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
 const isImg = s => s === "" || (typeof s === "string" && /^\/img\/[a-z0-9]{8,32}\.jpg$/.test(s));
-const isPhotos = p => typeof p === "number" || (Array.isArray(p) && p.every(x => isObj(x) ? isImg(x.src) && typeof (x.name ?? "") === "string" : isImg(x)));
+const isPhotos = p => typeof p === "number" || (Array.isArray(p) && p.every(x => isObj(x) ? isImg(x.src) && typeof (x.name ?? "") === "string" && Number.isSafeInteger(x.full ?? 0) : isImg(x)));
 const isItem = c => isObj(c) && typeof c.title === "string" && /^[a-z0-9-]+$/.test(c.slug) && isImg(c.cover || "") && isPhotos(c.photos ?? []);
 const isDays = a => Array.isArray(a) && a.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
 const VALID = {
@@ -94,11 +94,30 @@ const VALID = {
   events: d => Array.isArray(d) && d.every(e => isItem(e) && typeof e.date === "string"),
   availability: d => isObj(d) && isDays(d.booked) && isDays(d.unavailable || [])
 };
-/* deletes any number of photos (big and small version) in one go; storage takes up to 1000 files at a time */
+/* deletes any number of photos (big, small and original version) in one go; storage takes up to 1000 files at a time */
 const delImgs = async (env, photos) => {
-  const keys = photos.flatMap(p => { const m = /^\/img\/([a-z0-9]{8,32})\.jpg$/.exec((isObj(p) ? p.src : p) || ""); return m ? [`img/${m[1]}.jpg`, `img/${m[1]}_t.jpg`] : []; });
+  const keys = photos.flatMap(p => { const m = /^\/img\/([a-z0-9]{8,32})\.jpg$/.exec((isObj(p) ? p.src : p) || ""); return m ? [`img/${m[1]}.jpg`, `img/${m[1]}_t.jpg`, `orig/${m[1]}`] : []; });
   for (let i = 0; i < keys.length; i += 1000) await env.BUCKET.delete(keys.slice(i, i + 1000));
 };
+/* client galleries also keep the original file, byte for byte, in orig/. It is only ever sent by the download address below. */
+const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "image/avif": "avif", "image/gif": "gif", "image/bmp": "bmp", "image/tiff": "tif" };
+const PHOTO_ID = /^[a-z0-9]{8,32}$/;
+/* storage compares the file with its fingerprint (check) and refuses it if even one byte differs */
+async function keepOriginal(env, id, body, type, check) {
+  try { return J({ size: (await env.BUCKET.put("orig/" + id, body, { httpMetadata: { contentType: type }, ...check })).size }); }
+  catch (e) { console.warn("original not kept", id, e && e.message); return J({ error: "The original did not arrive complete" }, 422); }
+}
+async function original(env, gid, id) {
+  const f = await env.BUCKET.get(`galleries/${gid}.json`), g = f && await f.json();
+  const ph = g && g.download === true && Array.isArray(g.photos) && g.photos.find(x => isObj(x) && x.full && x.src === `/img/${id}.jpg`);
+  const o = ph && await env.BUCKET.get("orig/" + id);
+  if (!o) return J({ error: "not found" }, 404);
+  const type = o.httpMetadata.contentType, name = (String(ph.name || id).toWellFormed().replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, "_") + "." + (TYPES[type] || "jpg"));
+  return new Response(o.body, { headers: {
+    "Content-Type": type, "Content-Length": String(o.size), "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex",
+    "Content-Disposition": `attachment; filename="${name.replace(/[^\x20-\x7e]|%/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16))}`
+  } });
+}
 /* title and photo count are kept as a label on each gallery file, so listing galleries does not open every file */
 const label = g => { const title = encodeURIComponent(g.title.toWellFormed()); return title.length > 1500 ? {} : { title, count: String(g.photos.length) }; };
 
@@ -123,6 +142,11 @@ async function api(req, env, u, p) {
   if ((x = p.match(/^\/api\/gallery\/([a-z0-9]{4,20})$/)) && m === "GET") {
     if (await tooMany(env.GALLERY_LIMIT, req)) return J({ error: "Too many tries" }, 429, { "Retry-After": "60" });
     return stored(env, req, `galleries/${x[1]}.json`, `/data/galleries/${x[1]}.json`);
+  }
+  /* full-quality download: only from a gallery where the owner switched downloads on */
+  if ((x = p.match(/^\/api\/gallery\/([a-z0-9]{4,20})\/photo\/([a-z0-9]{8,32})$/)) && m === "GET") {
+    if (await tooMany(env.DOWNLOAD_LIMIT, req)) return J({ error: "Too many tries" }, 429, { "Retry-After": "60" });
+    return original(env, x[1], x[2]);
   }
   if (!p.startsWith("/api/admin/")) return J({ error: "not found" }, 404);
 
@@ -167,6 +191,12 @@ async function api(req, env, u, p) {
     await env.BUCKET.put(`img/${id}${u.searchParams.get("t") === "1" ? "_t" : ""}.jpg`, buf, { httpMetadata: { contentType: "image/jpeg" } });
     return J({ ok: true });
   }
+  if (p === "/api/admin/original" && m === "PUT") {
+    const id = u.searchParams.get("id") || "", type = req.headers.get("Content-Type") || "", sha256 = req.headers.get("X-Sha256") || "", len = +req.headers.get("Content-Length");
+    if (!PHOTO_ID.test(id) || !TYPES[type] || !/^[a-f0-9]{64}$/.test(sha256) || !(len > 0)) return J({ error: "bad request" }, 400);
+    if (len > 95e6) return J({ error: "too large" }, 413);
+    return keepOriginal(env, id, req.body, type, { sha256 });
+  }
   if (p === "/api/admin/img" && m === "DELETE") { await delImgs(env, [u.searchParams.get("src")]); return J({ ok: true }); }
   if (p === "/api/admin/img-delete" && m === "POST") {
     const t = await req.text(); if (t.length > 3e5) return J({ error: "too large" }, 413);
@@ -189,7 +219,7 @@ async function api(req, env, u, p) {
     if (m === "PUT") {
       const t = await req.text(); if (t.length > 5e5) return J({ error: "too large" }, 413);
       let g; try { g = JSON.parse(t); } catch (e) { return J({ error: "bad json" }, 400); }
-      if (!isObj(g) || typeof g.title !== "string" || !Array.isArray(g.photos) || !isPhotos(g.photos)) return J({ error: "bad gallery" }, 400);
+      if (!isObj(g) || typeof g.title !== "string" || !Array.isArray(g.photos) || !isPhotos(g.photos) || typeof (g.download ?? false) !== "boolean") return J({ error: "bad gallery" }, 400);
       await env.BUCKET.put(key, t, { httpMetadata: { contentType: "application/json" }, customMetadata: label(g) });
       return J({ ok: true });
     }
@@ -210,7 +240,7 @@ async function api(req, env, u, p) {
     const q = encodeURIComponent(`'${fid}' in parents and mimeType contains 'image/' and trashed=false`);
     let files = [], tok = "";
     do {
-      const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=200&orderBy=name${tok ? "&pageToken=" + tok : ""}`, { headers: { "X-Goog-Api-Key": env.GOOGLE_API_KEY } });
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,size,md5Checksum,mimeType)&pageSize=200&orderBy=name${tok ? "&pageToken=" + tok : ""}`, { headers: { "X-Goog-Api-Key": env.GOOGLE_API_KEY } });
       if (!r.ok) return J({ error: "Google refused the request. Make sure the folder is shared as 'Anyone with the link'." }, 400);
       const d = await r.json(); files = files.concat(d.files || []); tok = d.nextPageToken || "";
     } while (tok && files.length < 400);
@@ -224,6 +254,16 @@ async function api(req, env, u, p) {
     const type = r.headers.get("content-type") || "";
     if (!/^image\/(jpeg|png|webp|gif|avif|heic|heif|bmp|tiff)\b/i.test(type)) return J({ error: "not a photo" }, 415);
     return new Response(r.body, { headers: { "Content-Type": type, "Content-Disposition": "attachment", "Cache-Control": "no-store" } });
+  }
+  /* the original goes straight from Google Drive to storage, so it is an exact copy and does not use the owner's internet */
+  if (p === "/api/admin/drive-original" && m === "POST") {
+    const q = k => u.searchParams.get(k) || "", size = +q("size"), type = q("type");
+    if (!env.GOOGLE_API_KEY || !/^[\w-]{10,80}$/.test(q("id")) || !PHOTO_ID.test(q("photo")) || !TYPES[type] || !/^[a-f0-9]{32}$/.test(q("md5")) || !(Number.isSafeInteger(size) && size > 0)) return J({ error: "bad request" }, 400);
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${q("id")}?alt=media`, { headers: { "X-Goog-Api-Key": env.GOOGLE_API_KEY } });
+    if (!r.ok || !r.body) return J({ error: "download failed" }, 502);
+    const whole = new FixedLengthStream(size), sent = r.body.pipeTo(whole.writable).catch(() => {});
+    const res = await keepOriginal(env, q("photo"), whole.readable, type, { md5: q("md5") });
+    await sent; return res;
   }
   return J({ error: "not found" }, 404);
 }

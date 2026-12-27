@@ -8,6 +8,60 @@ boot().then(async()=>{
   const memo="picks:"+slug();try{const m=JSON.parse(sessionStorage.getItem(memo));chosen=m.chosen.filter(n=>names.includes(n));$("#cm").value=m.text}catch(e){}
   $("#gal").innerHTML=names.map((n,i)=>`<div class="g" data-n="${esc(n)}"><button class="op" data-i="${i}" aria-label="View photo ${esc(n)}">${pic(files[i],30+i*6,"",true)}</button><span class="no mid code">${mid(n)}</span><button class="ck" aria-pressed="false" aria-label="Select photo ${esc(n)}"></button></div>`).join("")||'<p class="muted">Your photos are being prepared. They will appear here, so please open this link again later.</p>';
   const msg=()=>`Gallery: ${g.title}\n\nSelected Photos:\n\n${chosen.join("\n")}\n\nComments:\n\n${$("#cm").value.trim()||"(none)"}`;
+  /* full-quality downloads, when the owner switched them on for this gallery */
+  const can=i=>g.download===true&&!!files[i]&&raw[i].full>0,picked=()=>names.map((n,i)=>i).filter(i=>can(i)&&chosen.includes(names[i]));
+  const addr=i=>`/api/gallery/${slug()}/photo/${files[i].match(/([a-z0-9]+)\.jpg$/)[1]}`,EXT={"image/png":"png","image/webp":"webp","image/heic":"heic","image/heif":"heif","image/avif":"avif","image/gif":"gif","image/bmp":"bmp","image/tiff":"tif"};
+  const size=b=>b<1e9?`${Math.max(1,Math.round(b/1e6))} MB`:`${(b/1e9).toFixed(1)} GB`,many=n=>n+(n===1?" photo":" photos"),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  /* iPhone and iPad: a normal download lands in the Files app, so there the share menu is used, which can save to Photos */
+  const apple=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const share=()=>apple&&!!navigator.canShare&&navigator.canShare({files:[new File(["x"],"x.jpg",{type:"image/jpeg"})]});
+  let job=null;
+  /* one photo, complete: the size must match the original exactly, otherwise it is tried again */
+  const grab=async(i,j)=>{for(let t=1;;t++)try{
+    const r=await fetch(addr(i),{signal:j.stop.signal,cache:"no-store"});if(!r.ok)throw new Error(r.status);
+    const b=await r.blob();if(b.size!==raw[i].full)throw new Error("incomplete");
+    return new File([b],names[i].replace(/[\\/:*?"<>|]/g,"_")+"."+(EXT[b.type]||"jpg"),{type:b.type});
+  }catch(e){if(j.stop.signal.aborted||t>2)throw e;await wait(1500*t)}};
+  const link=(href,name)=>{const a=document.createElement("a");a.href=href;a.download=name;document.body.append(a);a.click();a.remove()};
+  const say=(t,p,part,go)=>{$("#dlt").textContent=t;$("#dlp").textContent=p;$("#dlbarp").classList.toggle("hidden",part===null);if(part!==null)$("#dlbarp").value=part;$("#dlgo").classList.toggle("hidden",!go);if(go)$("#dlgo").textContent=go};
+  const closeDl=()=>{if(!job)return;job.stop.abort();const back=job.back;job=null;$("#dlm").classList.add("hidden");hold($("#dlm"),false);if(!$("#lb").classList.contains("hidden"))hold($("#lb"),true);if(back)back.focus({preventScroll:true})};
+  $("#dlno").onclick=closeDl;
+  document.addEventListener("keydown",e=>{if(job&&["Escape","ArrowLeft","ArrowRight"].includes(e.key)){e.stopImmediatePropagation();if(e.key==="Escape")closeDl()}},true);
+  const finish=(all,bad)=>{$("#dlno").textContent="Close";
+    if(!bad.length)return say("All done",share()?`${many(all)} saved to your Photos in full quality.`:`${many(all)} sent to your Downloads folder in full quality.`,null);
+    say("Some photos did not arrive",`${all-bad.length} of ${all} saved. Please check your internet, then try the other ${bad.length} again.`,null,"Try again");$("#dlgo").onclick=()=>run(bad)};
+  /* Android and computers: one after another into Downloads. iPhone: in small groups, each saved with one tap */
+  async function run(l){
+    const j=job={stop:new AbortController(),back:job?job.back:document.activeElement},bad=[];let n=0;
+    $("#dlno").textContent="Cancel";$("#dlm").classList.remove("hidden");hold($("#dlm"),true);$("#dlno").focus();
+    const inApp=/Instagram|FBAN|FBAV|FB_IAB/.test(navigator.userAgent)?" If nothing is saved, open this page in Safari or Chrome instead.":"";
+    if(!share()){
+      for(const i of l){
+        say(`Saving ${++n} of ${l.length}`,"Keep this page open. If your browser asks to download several files, tap Allow."+inApp,(n-1)/l.length);
+        try{const f=await grab(i,j);if(job!==j)return;const u=URL.createObjectURL(f);link(u,f.name);setTimeout(()=>URL.revokeObjectURL(u),60000);await wait(500)}catch(e){if(job!==j)return;bad.push(i)}
+        if(job!==j)return;
+      }
+      return finish(l.length,bad);
+    }
+    for(let at=0;at<l.length;){
+      const files=[],first=at+1;let bytes=0;
+      while(at<l.length&&files.length<10&&(!files.length||bytes+raw[l[at]].full<=8e7)){
+        say(`Preparing ${at+1} of ${l.length}`,"Keep this page open."+inApp,at/l.length);
+        const i=l[at++];try{files.push(await grab(i,j));bytes+=raw[i].full}catch(e){if(job!==j)return;bad.push(i)}
+        if(job!==j)return;
+      }
+      if(!files.length)continue;
+      const what=files.length===1&&l.length===1?"your photo":`${first} to ${at} of ${l.length}`;
+      say("Ready to save",`Tap the button, then choose “Save Image${files.length>1?"s":""}” to put ${what} in your Photos.`,at/l.length,"Save to Photos");$("#dlgo").focus();
+      await new Promise(ok=>{$("#dlgo").onclick=async()=>{try{await navigator.share({files});ok()}catch(e){if(job===j)$("#dlp").textContent="Not saved yet. Tap the button to try again."}};j.stop.signal.addEventListener("abort",ok)});
+      if(job!==j)return;
+    }
+    finish(l.length,bad);
+  }
+  const every=names.map((n,i)=>i).filter(can);
+  if(every.length){$("#dlbar").classList.remove("hidden");$("#dlall").textContent=every.length===1?"Download photo":`Download all ${every.length} photos`;$("#dlnote").textContent=`Original quality, ${size(every.reduce((s,i)=>s+raw[i].full,0))} in total. Wi-Fi is best.`}
+  $("#dlall").onclick=()=>run(every);$("#dlsel").onclick=()=>run(picked());
+  $("#lbdl").onclick=()=>share()?run([cur]):link(addr(cur),"");
   /* phones: the comment part of the tray stays folded away, so the photos keep the screen */
   const fold=on=>{$("#tray").classList.toggle("open",on);$("#more").setAttribute("aria-expanded",on);$("#more").textContent=on?"Keep choosing":"Continue";$("#more").classList.toggle("ghost",on)};
   $("#more").onclick=()=>fold(!$("#tray").classList.contains("open"));
@@ -18,6 +72,7 @@ boot().then(async()=>{
     chosen.length?$("#send").removeAttribute("aria-disabled"):$("#send").setAttribute("aria-disabled","true");
     try{sessionStorage.setItem(memo,JSON.stringify({chosen,text:$("#cm").value}))}catch(e){}
     if(!chosen.length)fold(false);$("#more").classList.toggle("hidden",!chosen.length);$("#tray").classList.toggle("some",chosen.length>0);
+    $("#lbdl").classList.toggle("hidden",!can(cur));$("#dlsel").classList.toggle("hidden",!picked().length);
     const b=$("#lbsel"),on=chosen.includes(names[cur]);b.textContent=on?"Selected ✓ (tap to remove)":"Select this photo";b.className=on?"btn ghost":"btn";
   }
   $$(".g .ck").forEach(c=>c.onclick=()=>{
