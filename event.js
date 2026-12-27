@@ -4,5 +4,5 @@ boot().then(async()=>{
   if(!e)return missing("This event was not found.");
   document.title=e.title+" – "+SITE.name;$("#t").textContent=e.title;
   $("#m").textContent=fmt(e.date)+(e.location?" · "+e.location:"");
-  $("#cv").innerHTML=pic(e.cover,e.hue,"",false,true);$("#g").innerHTML=grid(e.photos,e.hue)||'<p class="muted">Photos are coming soon.</p>';
+  $("#cv").innerHTML=pic(heroOf(e),e.hue,"",false,true)+'<div class="rip"></div>';$("#g").innerHTML=grid(e.photos,e.hue)||'<p class="muted">Photos are coming soon.</p>';
 });

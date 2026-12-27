@@ -55,13 +55,17 @@ function manager(host,obj,persist,opt={}){
   const L=()=>arr(obj.photos);
   /* show the change straight away, save behind it, and put it back if saving fails */
   const change=async f=>{const was=[obj.photos,obj.cover];obj.photos=[...L()];f();render();try{await persist();return true}catch(e){[obj.photos,obj.cover]=was;render();return false}};
+  /* a hero photo that is not one of the photos in the grid is deleted once another one replaces it */
+  const drop=old=>old&&old!==obj.cover&&!L().some(e=>srcOf(e)===old)?delImgs([old]):0;
+  const setCover=async s=>{const old=obj.cover;if(await change(()=>obj.cover=s))await drop(old)};
   const render=()=>{
-    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy" decoding="sync">${opt.objects&&e.name?`<b class="mid code">${mid(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as cover">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple></label>`;
+    if(opt.draw)opt.draw();
+    host.innerHTML=`<div class="am">${L().map((e,i)=>{const s=srcOf(e);return `<div class="at ${opt.cover&&obj.cover===s?"cv":""}"><img src="${esc(th(s))}" alt="" loading="lazy" decoding="sync">${opt.objects&&e.name?`<b class="mid code">${mid(e.name)}</b>`:""}${opt.cover?`<button class="c" data-c="${i}" aria-label="Use as ${opt.cover}" title="Use as ${opt.cover}">★</button>`:""}<button class="x" data-d="${i}" aria-label="Delete photo">✕</button></div>`}).join("")||'<p class="sm">No photos yet.</p>'}</div><label class="btn ghost" style="cursor:pointer">+ Add photos<input type="file" accept="image/*" multiple></label>`;
     host.querySelector("input").onchange=async e=>{const added=await uploadMany([...e.target.files]);if(!added.length)return;await change(()=>obj.photos.push(...(opt.objects?added:added.map(a=>a.src))))};
     host.querySelectorAll("[data-d]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this photo?"))return;let e;if(await change(()=>{[e]=obj.photos.splice(+b.dataset.d,1);if(opt.cover&&obj.cover===srcOf(e))obj.cover=""}))await delImgs([e])});
-    host.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>change(()=>obj.cover=srcOf(obj.photos[+b.dataset.c])));
+    host.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>setCover(srcOf(L()[+b.dataset.c])));
   };
-  render();return {render};
+  render();return {render,setCover};
 }
 
 /* load everything */
@@ -189,7 +193,7 @@ const catSlug=(title,me)=>{const base=slugify(title);let s=base,n=2;while(S.site
 function drawCats(open){
   const C=S.site.categories;
   $("#cats").innerHTML=C.map((c,i)=>`<details ${c===open?"open":""}><summary>${esc(c.title)} <small>· ${nPh(arr(c.photos).length)}</small></summary><div><div class="tools"><input type="text" maxlength="40" value="${esc(c.title)}" aria-label="Section name" data-name="${i}"><button class="btn" data-save="${i}">Save name</button><button class="btn ghost mv" data-up="${i}" aria-label="Move ${esc(c.title)} up" ${i?"":"disabled"}>↑</button><button class="btn ghost mv" data-down="${i}" aria-label="Move ${esc(c.title)} down" ${i<C.length-1?"":"disabled"}>↓</button></div><div data-i="${i}"></div><button class="btn ghost" style="margin-top:12px" data-remove="${i}">Remove this section</button></div></details>`).join("")||'<p class="muted">No photo sections. The Portfolio part is hidden until you add one.</p>';
-  $$("#cats [data-i]").forEach(h=>manager(h,C[+h.dataset.i],saveSite,{cover:true}));
+  $$("#cats [data-i]").forEach(h=>manager(h,C[+h.dataset.i],saveSite,{cover:"cover"}));
   const on=(k,f)=>$$(`#cats [data-${k}]`).forEach(b=>b.onclick=()=>f(+b.dataset[k]));
   on("save",async i=>{
     const c=C[i],t=$(`#cats [data-name="${i}"]`).value.trim();if(!t)return toast("Enter a section name");
@@ -214,10 +218,15 @@ function drawEvents(){
   $("#elist").innerHTML=S.events.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<details><summary>${esc(e.title)} <small>· ${esc(e.date)} · ${nPh(arr(e.photos).length)}</small></summary><div data-s="${esc(e.slug)}"></div></details>`).join("")||'<p class="muted">No events yet.</p>';
   $$("#elist [data-s]").forEach(h=>{
     const ev=S.events.find(x=>x.slug===h.dataset.s);
+    h.innerHTML=`<strong>Hero photo (top of the event page)</strong><div class="heroimg" data-hero></div><p class="sm" data-hint></p><label class="btn ghost" style="cursor:pointer">Choose hero photo<input type="file" accept="image/*" data-herofile></label><p style="margin:20px 0 8px"><strong>Event photos</strong></p>`;
+    const hero=()=>{const s=ev.cover||srcOf(arr(ev.photos)[0]||"");
+      h.querySelector("[data-hero]").innerHTML=s?`<img src="${esc(th(s))}" alt="">`:`<div class="ph" style="--h:${+ev.hue||150}"></div>`;
+      h.querySelector("[data-hint]").textContent=ev.cover?"":s?"No hero photo chosen, so the first event photo is shown. Upload one here, or tap ★ on a photo below.":"No photo yet. Upload one here."};
     const box=document.createElement("div");h.appendChild(box); /* own box, so redrawing photos keeps the delete button */
-    manager(box,ev,()=>save("data/events",S.events),{cover:true});
+    const mgr=manager(box,ev,()=>save("data/events",S.events),{cover:"hero photo",draw:hero});
+    h.querySelector("[data-herofile]").onchange=async e=>{const [a]=await uploadMany([...e.target.files].slice(0,1));e.target.value="";if(a)await mgr.setCover(a.src)};
     const del=document.createElement("button");del.className="btn ghost";del.style.marginTop="12px";del.textContent="Delete this event";
-    del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;const all=S.events;S.events=all.filter(x=>x!==ev);drawEvents();try{await save("data/events",S.events)}catch(x){S.events=all;return drawEvents()}await delImgs(arr(ev.photos))};
+    del.onclick=async()=>{if(!confirm("Delete this event and all its photos?"))return;const all=S.events;S.events=all.filter(x=>x!==ev);drawEvents();try{await save("data/events",S.events)}catch(x){S.events=all;return drawEvents()}await delImgs([...new Set([...arr(ev.photos).map(srcOf),ev.cover])])};
     h.appendChild(del);
   });
 }

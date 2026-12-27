@@ -10,6 +10,8 @@ const thumb=s=>s.startsWith("/img/")?s.replace(".jpg","_t.jpg"):s;
 /* photos load when they come near the screen. first=true: a photo at the top of the page, loaded straight away */
 const pic=(src,h,cls="",small=false,first=false)=>src?`<img class="ph ${cls}" src="${esc(small?thumb(src):src)}" alt="" ${first?'fetchpriority="high"':'loading="lazy"'}>`:`<div class="ph ${cls}" style="--h:${h}"></div>`;
 const grid=(photos,h)=>list(photos).map((s,i)=>pic(s,h+i*9,i%5===0?"tall":"",true)).join("");
+/* the big photo of an event: the chosen hero photo, otherwise its first photo */
+const heroOf=e=>e.cover||list(e.photos)[0]||"";
 const missing=t=>{$("main").innerHTML=`<div class="wrap"><div class="lost"><img src="/art/cat-lost.svg" width="176" height="278" alt="">${t}</div></div><img class="cat-peek floor" src="/art/cat-peek.svg" alt="">`};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a file name in two parts: if space runs out, the middle goes and the end stays */
