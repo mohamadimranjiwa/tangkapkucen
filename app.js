@@ -2,7 +2,8 @@
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const J=u=>fetch(u).then(r=>{if(!r.ok)throw Object.assign(new Error(u),{status:r.status});return r.json()});
 let SITE,lastFocus=null;
-const wa=t=>`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(t)}`;
+/* no WhatsApp number in data/site.json: messages are copied and Instagram opens instead */
+const wa=t=>!SITE.whatsapp?SITE.instagram:`https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(t)}`;
 const fmt=d=>new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
 const list=p=>typeof p==="number"?Array(p).fill(""):(p||[]);
 /* pic(): real photo if a path is given, otherwise a plain drawing until photos are added */
@@ -47,6 +48,11 @@ async function boot(){
   document.body.insertAdjacentHTML("afterbegin",`<header><div class="bar"><a class="brand" href="/"><img src="/art/cat-head.svg" alt="">${esc(SITE.name)}</a><nav class="nav" aria-label="Main">${NAV.filter(n=>!hiddenSecs().has(n[0])).map(([id,t,i])=>`<a href="/#${id}" data-n="${id}">${i}<span data-t="${t}">${t}</span></a>`).join("")}</nav></div></header>`);
   document.body.classList.add("has-nav");document.body.classList.remove("wait");setNav({portfolio:"portfolio",event:"events"}[location.pathname.split("/")[1]]);
   document.body.insertAdjacentHTML("beforeend",`<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><div id="m1"><h3 id="mt">Check your message</h3><p class="muted" style="margin:6px 0 12px">This is the message that will be sent. WhatsApp opens with it ready, and you press send there.</p><pre id="mtext" class="mtext"></pre><div class="row"><a class="btn" id="mgo" target="_blank" rel="noopener" href="#">Send via WhatsApp</a><button class="btn ghost" id="mno">Cancel</button></div></div><div id="m2" class="last hidden"><img src="/art/cat-camera.svg" width="160" height="200" alt=""><h3>One last step</h3><p class="muted">Your message is ready in WhatsApp. Press send there so it reaches me.</p><div class="row"><button class="btn" id="mok">Done</button><a class="btn ghost" id="magain" target="_blank" rel="noopener" href="#">Open WhatsApp again</a></div></div></div></div>`);
+  if(!SITE.whatsapp){
+    $("#m1 .muted").textContent="Copy this message, then paste it to me in an Instagram message.";$("#mgo").textContent="Copy and open Instagram";$("#magain").textContent="Open Instagram again";
+    $("#mgo").addEventListener("click",()=>{const say=t=>$("#m2 .muted").textContent=t;say("Your message is copied. On Instagram, tap Message, paste it and press send.");
+      const no=()=>say("Your message could not be copied by itself. Please type it to me on Instagram.");navigator.clipboard?navigator.clipboard.writeText($("#mtext").textContent).catch(no):no()});
+  }
   $("#mno").onclick=closeM;$("#mok").onclick=closeM;
   /* WhatsApp opens in its own tab or app. Coming back here, the person is reminded to press send. */
   $("#mgo").onclick=()=>setTimeout(()=>{$("#m1").classList.add("hidden");$("#m2").classList.remove("hidden");$("#mok").focus()},300);

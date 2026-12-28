@@ -33,5 +33,5 @@ Menu names in Cloudflare change now and then, so look for the closest match. The
 
 ## Notes
 - `data/` holds the starting sample content (shown until you save changes in the admin page). The sample gallery `x7dj29a` can be ignored or removed later.
-- Your WhatsApp number, Instagram link and site name are in `data/site.json` (edit the file in GitHub and the site redeploys).
+- Your WhatsApp number, Instagram link and site name are in `data/site.json` (edit the file in GitHub and the site redeploys). Leave `"whatsapp": ""` empty to hide the number: the WhatsApp button disappears and messages go through Instagram. Put it back as `60XXXXXXXXX`.
 - Preview the public pages on your computer: `py dev-server.py`, then open http://localhost:8000. The admin page only works on Cloudflare.

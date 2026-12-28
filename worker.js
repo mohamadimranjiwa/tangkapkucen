@@ -68,6 +68,14 @@ async function stored(env, req, key, fallback, keep = "no-store") {
   if (!r.ok || !(r.headers.get("content-type") || "").includes("json")) return J({ error: "not found" }, 404);
   return new Response(r.body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 }
+/* the WhatsApp number always comes from data/site.json on GitHub, never from the stored copy. Left empty there, no number is sent to anyone. */
+async function siteData(env, req, keep) {
+  const o = await env.BUCKET.get("data/site.json"), r = await env.ASSETS.fetch(new Request(new URL("/data/site.json", req.url))), file = await r.json();
+  if (!o) return J(file);
+  const whatsapp = file.whatsapp || "", tag = `"${o.etag}-${whatsapp || "none"}"`, h = { "Content-Type": "application/json", "Cache-Control": keep, ETag: tag };
+  if ((req.headers.get("If-None-Match") || "").replace(/^W\//, "") === tag) return new Response(null, { status: 304, headers: h });
+  return new Response(JSON.stringify({ ...await o.json(), whatsapp }), { headers: h });
+}
 const BOOKING = ["title", "time", "hours", "venue", "price", "pictures", "client", "phone", "style", "notes"];
 const bookings = async env => { const o = await env.BUCKET.get("private/bookings.json"); return o ? await o.json() : {}; };
 /* site settings and events rarely change: a browser may reuse them for 1 minute, and for 10 more while it fetches the new ones.
@@ -90,7 +98,7 @@ const isPhotos = p => typeof p === "number" || (Array.isArray(p) && p.every(x =>
 const isItem = c => isObj(c) && typeof c.title === "string" && /^[a-z0-9-]+$/.test(c.slug) && isImg(c.cover || "") && isPhotos(c.photos ?? []);
 const isDays = a => Array.isArray(a) && a.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
 const VALID = {
-  site: d => isObj(d) && [d.name, d.tagline].every(s => typeof s === "string") && /^60\d{7,11}$/.test(d.whatsapp) && /^https:\/\//.test(d.instagram) && isImg(d.heroImage || "") && Array.isArray(d.categories) && d.categories.every(isItem),
+  site: d => isObj(d) && [d.name, d.tagline].every(s => typeof s === "string") && /^(60\d{7,11})?$/.test(d.whatsapp) && /^https:\/\//.test(d.instagram) && isImg(d.heroImage || "") && Array.isArray(d.categories) && d.categories.every(isItem),
   events: d => Array.isArray(d) && d.every(e => isItem(e) && typeof e.date === "string"),
   availability: d => isObj(d) && isDays(d.booked) && isDays(d.unavailable || [])
 };
@@ -138,7 +146,8 @@ async function api(req, env, u, p) {
     return J({ error: "Wrong password" }, 401);
   }
   let x;
-  if ((x = p.match(/^\/api\/data\/(site|events|availability)\.json$/)) && m === "GET") return stored(env, req, `data/${x[1]}.json`, `/data/${x[1]}.json`, KEEP[x[1]]);
+  if (p === "/api/data/site.json" && m === "GET") return siteData(env, req, KEEP.site);
+  if ((x = p.match(/^\/api\/data\/(events|availability)\.json$/)) && m === "GET") return stored(env, req, `data/${x[1]}.json`, `/data/${x[1]}.json`, KEEP[x[1]]);
   if ((x = p.match(/^\/api\/gallery\/([a-z0-9]{4,20})$/)) && m === "GET") {
     if (await tooMany(env.GALLERY_LIMIT, req)) return J({ error: "Too many tries" }, 429, { "Retry-After": "60" });
     return stored(env, req, `galleries/${x[1]}.json`, `/data/galleries/${x[1]}.json`);
